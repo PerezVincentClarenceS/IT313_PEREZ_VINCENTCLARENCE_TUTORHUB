@@ -11,7 +11,8 @@ import {
   Text,
   View,
 } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
 
@@ -23,6 +24,7 @@ import {
   getMyBookings,
 } from '../services/bookingsApi';
 import { sessions } from '../data/sessions';
+import type { RootStackParamList } from '../navigation/RootNavigator';
 
 type BookingStatus = 'All' | 'Pending' | 'Confirmed' | 'Completed';
 
@@ -69,6 +71,9 @@ export default function MyBookingsScreen() {
   const { session } = useAuth();
   const userId = session?.user.id;
 
+  const navigation =
+    useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+
   const [bookings, setBookings] = useState<BookingItem[]>([]);
   const [filter, setFilter] = useState<BookingStatus>('All');
   const [loading, setLoading] = useState(true);
@@ -80,7 +85,6 @@ export default function MyBookingsScreen() {
   const [cancellingReminderId, setCancellingReminderId] =
     useState<number | null>(null);
 
-  // Stores the notification ID for each booking.
   const [reminderNotificationIds, setReminderNotificationIds] =
     useState<Record<number, string>>({});
 
@@ -119,6 +123,24 @@ export default function MyBookingsScreen() {
   const visibleBookings = bookings.filter(
     (booking) => filter === 'All' || booking.status === filter,
   );
+
+  const handleBookAgain = (booking: BookingItem) => {
+    const sessionInfo = sessions.find(
+      (item) => item.id === booking.session_id,
+    );
+
+    if (!sessionInfo) {
+      Alert.alert(
+        'Session unavailable',
+        'The details of this tutoring session could not be found.',
+      );
+      return;
+    }
+
+    navigation.navigate('BookSession', {
+      sessionId: booking.session_id,
+    });
+  };
 
   const handleCheckIn = async (booking: BookingItem) => {
     if (!userId) return;
@@ -334,6 +356,7 @@ export default function MyBookingsScreen() {
 
     const canCheckIn = canManage && !item.checked_in;
     const reminderSet = Boolean(reminderNotificationIds[item.id]);
+    const isCompleted = item.status === 'Completed';
 
     return (
       <View style={styles.bookingCard}>
@@ -352,7 +375,7 @@ export default function MyBookingsScreen() {
           <View
             style={[
               styles.statusBadge,
-              item.status === 'Completed'
+              isCompleted
                 ? styles.completedBadge
                 : item.status === 'Confirmed'
                   ? styles.confirmedBadge
@@ -380,6 +403,18 @@ export default function MyBookingsScreen() {
 
         {item.checked_in ? (
           <Text style={styles.checkedIn}>✓ Checked In</Text>
+        ) : null}
+
+        {isCompleted ? (
+          <Pressable
+            style={({ pressed }) => [
+              styles.bookAgainButton,
+              pressed && styles.pressed,
+            ]}
+            onPress={() => handleBookAgain(item)}
+          >
+            <Text style={styles.bookAgainText}>Book Again</Text>
+          </Pressable>
         ) : null}
 
         {canCheckIn ? (
@@ -646,6 +681,18 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '800',
     marginTop: 10,
+  },
+  bookAgainButton: {
+    backgroundColor: COLORS.primary,
+    borderRadius: RADIUS.md,
+    padding: 12,
+    alignItems: 'center',
+    marginTop: SPACING.md,
+  },
+  bookAgainText: {
+    color: COLORS.surface,
+    fontSize: 13,
+    fontWeight: '800',
   },
   checkInButton: {
     backgroundColor: COLORS.primary,
