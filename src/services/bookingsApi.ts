@@ -37,6 +37,7 @@ export async function getMyBookings(userId: string) {
     .from('bookings')
     .select('*')
     .eq('user_id', userId)
+    .is('hidden_at', null)
     .neq('status', 'Cancelled')
     .order('created_at', { ascending: false });
 
@@ -79,6 +80,31 @@ export async function checkInBooking(bookingId: number, userId: string) {
 
   if (!data) {
     throw new Error('This booking cannot be checked in.');
+  }
+
+  return data;
+}
+
+export async function hideBookings(
+  bookingIds: number[],
+  userId: string,
+) {
+  if (bookingIds.length === 0) {
+    throw new Error('Please select at least one booking.');
+  }
+
+  const { data, error } = await supabase
+    .from('bookings')
+    .update({ hidden_at: new Date().toISOString() })
+    .eq('user_id', userId)
+    .in('id', bookingIds)
+    .is('hidden_at', null)
+    .select('id');
+
+  if (error) throw new Error(error.message);
+
+  if (!data || data.length !== bookingIds.length) {
+    throw new Error('Some bookings could not be hidden. Please refresh and try again.');
   }
 
   return data;

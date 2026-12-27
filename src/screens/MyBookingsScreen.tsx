@@ -22,6 +22,7 @@ import {
   cancelBooking,
   checkInBooking,
   getMyBookings,
+  hideBookings,
 } from '../services/bookingsApi';
 import { sessions } from '../data/sessions';
 import type { RootStackParamList } from '../navigation/RootNavigator';
@@ -37,6 +38,7 @@ type BookingItem = {
   status: string;
   checked_in: boolean;
   created_at: string;
+  hidden_at?: string | null;
 };
 
 const FILTERS: BookingStatus[] = [
@@ -79,6 +81,7 @@ export default function MyBookingsScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
+
   const [cancellingId, setCancellingId] = useState<number | null>(null);
   const [checkingInId, setCheckingInId] = useState<number | null>(null);
   const [remindingId, setRemindingId] = useState<number | null>(null);
@@ -87,6 +90,11 @@ export default function MyBookingsScreen() {
 
   const [reminderNotificationIds, setReminderNotificationIds] =
     useState<Record<number, string>>({});
+
+  // Multi-select state
+  const [selectionMode, setSelectionMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [hidingSelected, setHidingSelected] = useState(false);
 
   const loadBookings = useCallback(async (refresh = false) => {
     if (!userId) {
@@ -123,6 +131,94 @@ export default function MyBookingsScreen() {
   const visibleBookings = bookings.filter(
     (booking) => filter === 'All' || booking.status === filter,
   );
+
+  const allVisibleSelected =
+    visibleBookings.length > 0 &&
+    visibleBookings.every((booking) => selectedIds.has(booking.id));
+
+  const handleToggleSelectionMode = () => {
+    if (selectionMode) {
+      setSelectedIds(new Set());
+      setSelectionMode(false);
+    } else {
+      setSelectedIds(new Set());
+      setSelectionMode(true);
+    }
+  };
+
+  const handleToggleBooking = (bookingId: number) => {
+    setSelectedIds((current) => {
+      const updated = new Set(current);
+
+      if (updated.has(bookingId)) {
+        updated.delete(bookingId);
+      } else {
+        updated.add(bookingId);
+      }
+
+      return updated;
+    });
+  };
+
+  const handleSelectAll = () => {
+    if (allVisibleSelected) {
+      setSelectedIds((current) => {
+        const updated = new Set(current);
+        visibleBookings.forEach((booking) => updated.delete(booking.id));
+        return updated;
+      });
+    } else {
+      setSelectedIds((current) => {
+        const updated = new Set(current);
+        visibleBookings.forEach((booking) => updated.add(booking.id));
+        return updated;
+      });
+    }
+  };
+
+  const handleHideSelected = () => {
+    if (!userId || selectedIds.size === 0 || hidingSelected) return;
+
+    const idsToHide = Array.from(selectedIds);
+
+    Alert.alert(
+      'Hide selected bookings?',
+      `${idsToHide.length} selected booking(s) will be hidden from My Bookings. The records will remain محفوظ in Supabase.`,
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete Selected',
+          style: 'destructive',
+          onPress: async () => {
+            setHidingSelected(true);
+
+            try {
+              await hideBookings(idsToHide, userId);
+
+              setBookings((current) =>
+                current.filter((booking) => !selectedIds.has(booking.id)),
+              );
+
+              setSelectedIds(new Set());
+              setSelectionMode(false);
+
+              Alert.alert(
+                'Bookings hidden',
+                'The selected bookings are now hidden from My Bookings. Their records remain in Supabase.',
+              );
+            } catch (err) {
+              Alert.alert(
+                'Unable to hide bookings',
+                err instanceof Error ? err.message : 'Please try again.',
+              );
+            } finally {
+              setHidingSelected(false);
+            }
+          },
+        },
+      ],
+    );
+  };
 
   const handleBookAgain = (booking: BookingItem) => {
     const sessionInfo = sessions.find(
@@ -328,6 +424,12 @@ export default function MyBookingsScreen() {
                 current.filter((item) => item.id !== booking.id),
               );
 
+              setSelectedIds((current) => {
+                const updated = new Set(current);
+                updated.delete(booking.id);
+                return updated;
+              });
+
               Alert.alert(
                 'Booking cancelled',
                 'Your booking has been cancelled.',
@@ -357,10 +459,37 @@ export default function MyBookingsScreen() {
     const canCheckIn = canManage && !item.checked_in;
     const reminderSet = Boolean(reminderNotificationIds[item.id]);
     const isCompleted = item.status === 'Completed';
+    const isSelected = selectedIds.has(item.id);
 
     return (
-      <View style={styles.bookingCard}>
+      <Pressable
+        disabled={!selectionMode}
+        onPress={() => handleToggleBooking(item.id)}
+        style={[
+          styles.bookingCard,
+          selectionMode && isSelected && styles.selectedCard,
+        ]}
+      >
         <View style={styles.cardTop}>
+          {selectionMode ? (
+            <Pressable
+              onPress={() => handleToggleBooking(item.id)}
+              style={styles.checkboxTouch}
+              hitSlop={8}
+            >
+              <View
+                style={[
+                  styles.checkbox,
+                  isSelected && styles.checkboxSelected,
+                ]}
+              >
+                {isSelected ? (
+                  <Text style={styles.checkboxTick}>✓</Text>
+                ) : null}
+              </View>
+            </Pressable>
+          ) : null}
+
           <View style={styles.cardHeading}>
             <Text style={styles.subject}>
               {sessionInfo?.subject ?? 'Tutoring Session'}
@@ -405,100 +534,126 @@ export default function MyBookingsScreen() {
           <Text style={styles.checkedIn}>✓ Checked In</Text>
         ) : null}
 
-        {isCompleted ? (
-          <Pressable
-            style={({ pressed }) => [
-              styles.bookAgainButton,
-              pressed && styles.pressed,
-            ]}
-            onPress={() => handleBookAgain(item)}
-          >
-            <Text style={styles.bookAgainText}>Book Again</Text>
-          </Pressable>
-        ) : null}
+        {!selectionMode ? (
+          <>
+            {isCompleted ? (
+              <Pressable
+                style={({ pressed }) => [
+                  styles.bookAgainButton,
+                  pressed && styles.pressed,
+                ]}
+                onPress={() => handleBookAgain(item)}
+              >
+                <Text style={styles.bookAgainText}>Book Again</Text>
+              </Pressable>
+            ) : null}
 
-        {canCheckIn ? (
-          <Pressable
-            style={({ pressed }) => [
-              styles.checkInButton,
-              pressed && styles.pressed,
-              checkingInId === item.id && styles.disabled,
-            ]}
-            disabled={checkingInId === item.id}
-            onPress={() => void handleCheckIn(item)}
-          >
-            {checkingInId === item.id ? (
-              <ActivityIndicator color={COLORS.surface} />
-            ) : (
-              <Text style={styles.actionButtonText}>Check In</Text>
-            )}
-          </Pressable>
-        ) : null}
+            {canCheckIn ? (
+              <Pressable
+                style={({ pressed }) => [
+                  styles.checkInButton,
+                  pressed && styles.pressed,
+                  checkingInId === item.id && styles.disabled,
+                ]}
+                disabled={checkingInId === item.id}
+                onPress={() => void handleCheckIn(item)}
+              >
+                {checkingInId === item.id ? (
+                  <ActivityIndicator color={COLORS.surface} />
+                ) : (
+                  <Text style={styles.actionButtonText}>Check In</Text>
+                )}
+              </Pressable>
+            ) : null}
 
-        {canManage && !reminderSet ? (
-          <Pressable
-            style={({ pressed }) => [
-              styles.reminderButton,
-              pressed && styles.pressed,
-              remindingId === item.id && styles.disabled,
-            ]}
-            disabled={remindingId === item.id}
-            onPress={() => void handleReminder(item)}
-          >
-            {remindingId === item.id ? (
-              <ActivityIndicator color={COLORS.primary} />
-            ) : (
-              <Text style={styles.reminderText}>Remind Me</Text>
-            )}
-          </Pressable>
-        ) : null}
+            {canManage && !reminderSet ? (
+              <Pressable
+                style={({ pressed }) => [
+                  styles.reminderButton,
+                  pressed && styles.pressed,
+                  remindingId === item.id && styles.disabled,
+                ]}
+                disabled={remindingId === item.id}
+                onPress={() => void handleReminder(item)}
+              >
+                {remindingId === item.id ? (
+                  <ActivityIndicator color={COLORS.primary} />
+                ) : (
+                  <Text style={styles.reminderText}>Remind Me</Text>
+                )}
+              </Pressable>
+            ) : null}
 
-        {canManage && reminderSet ? (
-          <Pressable
-            style={({ pressed }) => [
-              styles.cancelReminderButton,
-              pressed && styles.pressed,
-              cancellingReminderId === item.id && styles.disabled,
-            ]}
-            disabled={cancellingReminderId === item.id}
-            onPress={() => void handleCancelReminder(item)}
-          >
-            {cancellingReminderId === item.id ? (
-              <ActivityIndicator color={COLORS.danger} />
-            ) : (
-              <Text style={styles.cancelReminderText}>Cancel Reminder</Text>
-            )}
-          </Pressable>
-        ) : null}
+            {canManage && reminderSet ? (
+              <Pressable
+                style={({ pressed }) => [
+                  styles.cancelReminderButton,
+                  pressed && styles.pressed,
+                  cancellingReminderId === item.id && styles.disabled,
+                ]}
+                disabled={cancellingReminderId === item.id}
+                onPress={() => void handleCancelReminder(item)}
+              >
+                {cancellingReminderId === item.id ? (
+                  <ActivityIndicator color={COLORS.danger} />
+                ) : (
+                  <Text style={styles.cancelReminderText}>
+                    Cancel Reminder
+                  </Text>
+                )}
+              </Pressable>
+            ) : null}
 
-        {canManage ? (
-          <Pressable
-            style={({ pressed }) => [
-              styles.cancelButton,
-              pressed && styles.pressed,
-              cancellingId === item.id && styles.disabled,
-            ]}
-            disabled={cancellingId === item.id}
-            onPress={() => handleCancel(item)}
-          >
-            {cancellingId === item.id ? (
-              <ActivityIndicator color={COLORS.danger} />
-            ) : (
-              <Text style={styles.cancelText}>Cancel Booking</Text>
-            )}
-          </Pressable>
-        ) : null}
-      </View>
+            {canManage ? (
+              <Pressable
+                style={({ pressed }) => [
+                  styles.cancelButton,
+                  pressed && styles.pressed,
+                  cancellingId === item.id && styles.disabled,
+                ]}
+                disabled={cancellingId === item.id}
+                onPress={() => handleCancel(item)}
+              >
+                {cancellingId === item.id ? (
+                  <ActivityIndicator color={COLORS.danger} />
+                ) : (
+                  <Text style={styles.cancelText}>Cancel Booking</Text>
+                )}
+              </Pressable>
+            ) : null}
+          </>
+        ) : (
+          <Text style={styles.selectionHint}>
+            {isSelected ? 'Selected' : 'Tap to select'}
+          </Text>
+        )}
+      </Pressable>
     );
   };
 
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <Text style={styles.title}>My Bookings</Text>
-        <Text style={styles.subtitle}>
-          View and manage your tutoring reservations.
-        </Text>
+        <View style={styles.headerTop}>
+          <View style={styles.headerTitleArea}>
+            <Text style={styles.title}>My Bookings</Text>
+            <Text style={styles.subtitle}>
+              View and manage your tutoring reservations.
+            </Text>
+          </View>
+
+          <Pressable
+            onPress={handleToggleSelectionMode}
+            style={({ pressed }) => [
+              styles.selectButton,
+              pressed && styles.pressed,
+            ]}
+          >
+            <Text style={styles.selectButtonText}>
+              {selectionMode ? 'Cancel' : 'Select'}
+            </Text>
+          </Pressable>
+        </View>
       </View>
 
       <View style={styles.filters}>
@@ -523,6 +678,53 @@ export default function MyBookingsScreen() {
         ))}
       </View>
 
+      {selectionMode ? (
+        <View style={styles.selectionToolbar}>
+          <View>
+            <Text style={styles.selectedCount}>
+              {selectedIds.size} selected
+            </Text>
+            <Text style={styles.selectionDescription}>
+              Select bookings you want to hide.
+            </Text>
+          </View>
+
+          <Pressable
+            onPress={handleSelectAll}
+            disabled={visibleBookings.length === 0}
+            style={({ pressed }) => [
+              styles.selectAllButton,
+              pressed && styles.pressed,
+              visibleBookings.length === 0 && styles.disabled,
+            ]}
+          >
+            <Text style={styles.selectAllText}>
+              {allVisibleSelected ? 'Clear All' : 'Select All'}
+            </Text>
+          </Pressable>
+        </View>
+      ) : null}
+
+      {selectionMode ? (
+        <Pressable
+          onPress={handleHideSelected}
+          disabled={selectedIds.size === 0 || hidingSelected}
+          style={({ pressed }) => [
+            styles.deleteSelectedButton,
+            pressed && styles.pressed,
+            (selectedIds.size === 0 || hidingSelected) && styles.disabled,
+          ]}
+        >
+          {hidingSelected ? (
+            <ActivityIndicator color={COLORS.surface} />
+          ) : (
+            <Text style={styles.deleteSelectedText}>
+              Delete Selected ({selectedIds.size})
+            </Text>
+          )}
+        </Pressable>
+      ) : null}
+
       {loading ? (
         <View style={styles.center}>
           <ActivityIndicator size="large" color={COLORS.primary} />
@@ -544,6 +746,7 @@ export default function MyBookingsScreen() {
           data={visibleBookings}
           keyExtractor={(item) => String(item.id)}
           renderItem={renderBooking}
+          extraData={{ selectionMode, selectedIds }}
           contentContainerStyle={[
             styles.listContent,
             visibleBookings.length === 0 && styles.emptyList,
@@ -575,8 +778,23 @@ export default function MyBookingsScreen() {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: COLORS.background },
-  header: { paddingHorizontal: SPACING.lg, paddingTop: SPACING.lg },
+  container: {
+    flex: 1,
+    backgroundColor: COLORS.background,
+  },
+  header: {
+    paddingHorizontal: SPACING.lg,
+    paddingTop: SPACING.lg,
+  },
+  headerTop: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: SPACING.sm,
+  },
+  headerTitleArea: {
+    flex: 1,
+  },
   title: {
     color: COLORS.primaryDark,
     fontSize: 27,
@@ -586,6 +804,17 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
     fontSize: 13,
     marginTop: 5,
+  },
+  selectButton: {
+    backgroundColor: COLORS.primary,
+    borderRadius: RADIUS.md,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
+  selectButtonText: {
+    color: COLORS.surface,
+    fontSize: 12,
+    fontWeight: '800',
   },
   filters: {
     flexDirection: 'row',
@@ -611,12 +840,65 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
   },
-  activeFilterText: { color: COLORS.surface },
+  activeFilterText: {
+    color: COLORS.surface,
+  },
+  selectionToolbar: {
+    marginHorizontal: SPACING.md,
+    marginBottom: SPACING.sm,
+    padding: SPACING.md,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: SPACING.sm,
+  },
+  selectedCount: {
+    color: COLORS.primaryDark,
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  selectionDescription: {
+    color: COLORS.textSecondary,
+    fontSize: 11,
+    marginTop: 3,
+  },
+  selectAllButton: {
+    borderWidth: 1,
+    borderColor: COLORS.primary,
+    borderRadius: RADIUS.md,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+  },
+  selectAllText: {
+    color: COLORS.primary,
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  deleteSelectedButton: {
+    backgroundColor: COLORS.danger,
+    borderRadius: RADIUS.md,
+    padding: 13,
+    marginHorizontal: SPACING.md,
+    marginBottom: SPACING.md,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  deleteSelectedText: {
+    color: COLORS.surface,
+    fontSize: 13,
+    fontWeight: '800',
+  },
   listContent: {
     paddingHorizontal: SPACING.md,
     paddingBottom: SPACING.xl,
   },
-  emptyList: { flexGrow: 1 },
+  emptyList: {
+    flexGrow: 1,
+  },
   bookingCard: {
     backgroundColor: COLORS.surface,
     borderRadius: RADIUS.lg,
@@ -625,13 +907,43 @@ const styles = StyleSheet.create({
     padding: SPACING.md,
     marginBottom: SPACING.md,
   },
+  selectedCard: {
+    borderColor: COLORS.primary,
+    borderWidth: 2,
+    backgroundColor: '#F0F8F6',
+  },
   cardTop: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
     gap: SPACING.sm,
   },
-  cardHeading: { flex: 1 },
+  checkboxTouch: {
+    paddingTop: 2,
+    paddingRight: 3,
+  },
+  checkbox: {
+    width: 23,
+    height: 23,
+    borderRadius: 6,
+    borderWidth: 2,
+    borderColor: COLORS.textSecondary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkboxSelected: {
+    backgroundColor: COLORS.primary,
+    borderColor: COLORS.primary,
+  },
+  checkboxTick: {
+    color: COLORS.surface,
+    fontSize: 15,
+    fontWeight: '900',
+    lineHeight: 18,
+  },
+  cardHeading: {
+    flex: 1,
+  },
   subject: {
     color: COLORS.primaryDark,
     fontSize: 16,
@@ -647,10 +959,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     paddingVertical: 6,
   },
-  pendingBadge: { backgroundColor: '#FEF3C7' },
-  confirmedBadge: { backgroundColor: '#DBEAFE' },
-  completedBadge: { backgroundColor: '#DCFCE7' },
-  statusText: { color: COLORS.text, fontSize: 10, fontWeight: '800' },
+  pendingBadge: {
+    backgroundColor: '#FEF3C7',
+  },
+  confirmedBadge: {
+    backgroundColor: '#DBEAFE',
+  },
+  completedBadge: {
+    backgroundColor: '#DCFCE7',
+  },
+  statusText: {
+    color: COLORS.text,
+    fontSize: 10,
+    fontWeight: '800',
+  },
   detail: {
     color: COLORS.textSecondary,
     fontSize: 12,
@@ -681,6 +1003,12 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '800',
     marginTop: 10,
+  },
+  selectionHint: {
+    color: COLORS.primary,
+    fontSize: 11,
+    fontWeight: '700',
+    marginTop: SPACING.md,
   },
   bookAgainButton: {
     backgroundColor: COLORS.primary,
@@ -745,8 +1073,12 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '800',
   },
-  pressed: { opacity: 0.7 },
-  disabled: { opacity: 0.5 },
+  pressed: {
+    opacity: 0.7,
+  },
+  disabled: {
+    opacity: 0.5,
+  },
   center: {
     flex: 1,
     alignItems: 'center',
