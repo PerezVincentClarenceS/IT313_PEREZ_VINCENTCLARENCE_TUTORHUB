@@ -8,7 +8,8 @@ import {
 } from 'react-native';
 
 import type { TutorSession } from '../types/tutoring';
-import { COLORS, RADIUS, SPACING } from '../theme';
+import { useTheme } from '../context/ThemeContext';
+import { RADIUS, SPACING, type ThemeColors } from '../theme';
 
 type SessionCardProps = {
   session: TutorSession;
@@ -19,6 +20,9 @@ export default function SessionCard({
   session,
   onPress,
 }: SessionCardProps) {
+  const { colors } = useTheme();
+  const styles = createStyles(colors);
+
   return (
     <TouchableOpacity
       activeOpacity={0.75}
@@ -73,94 +77,98 @@ export default function SessionCard({
   );
 }
 
-const styles = StyleSheet.create({
-  card: {
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.lg,
-    padding: SPACING.md + 2,
-    marginBottom: SPACING.md - 2,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    ...Platform.select({
-      ios: {
-        shadowColor: COLORS.primary,
-        shadowOffset: { width: 0, height: 4 },
-        shadowOpacity: 0.08,
-        shadowRadius: 10,
-      },
-      android: {
-        elevation: 3,
-      },
-      default: {},
-    }),
-  },
-  topRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  subjectMarker: {
-    width: 5,
-    height: 42,
-    borderRadius: RADIUS.sm - 3,
-    marginRight: SPACING.sm + 4,
-  },
-  titleContainer: {
-    flex: 1,
-  },
-  subject: {
-    color: COLORS.text,
-    fontSize: 16,
-    fontWeight: '700',
-  },
-  category: {
-    color: COLORS.primary,
-    fontSize: 12,
-    fontWeight: '600',
-    marginTop: 4,
-  },
-  seatsBadge: {
-    backgroundColor: '#E4F1EE',
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: RADIUS.full,
-  },
-  seatsText: {
-    color: COLORS.primary,
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  description: {
-    color: COLORS.textSecondary,
-    fontSize: 13,
-    lineHeight: 19,
-    marginTop: SPACING.sm + 6,
-  },
-  details: {
-    borderTopWidth: 1,
-    borderTopColor: COLORS.border,
-    marginTop: SPACING.sm + 6,
-    paddingTop: SPACING.sm + 4,
-    gap: 7,
-  },
-  detailText: {
-    color: COLORS.textSecondary,
-    fontSize: 12,
-  },
-  footer: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginTop: SPACING.md,
-  },
-  footerLabel: {
-    color: '#94A3B8',
-    fontSize: 10,
-    fontWeight: '700',
-    letterSpacing: 1,
-  },
-  actionText: {
-    color: COLORS.primary,
-    fontSize: 12,
-    fontWeight: '700',
-  },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: RADIUS.lg,
+      padding: SPACING.md + 2,
+      marginBottom: SPACING.md - 2,
+      borderWidth: 1,
+      borderColor: colors.border,
+      ...Platform.select({
+        ios: {
+          shadowColor: colors.primary,
+          shadowOffset: { width: 0, height: 4 },
+          shadowOpacity: 0.08,
+          shadowRadius: 10,
+        },
+        android: {
+          elevation: 3,
+        },
+        default: {},
+      }),
+    },
+    topRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+    subjectMarker: {
+      width: 5,
+      height: 42,
+      borderRadius: RADIUS.sm - 3,
+      marginRight: SPACING.sm + 4,
+    },
+    titleContainer: {
+      flex: 1,
+    },
+    subject: {
+      color: colors.text,
+      fontSize: 16,
+      fontWeight: '700',
+    },
+    category: {
+      color: colors.primary,
+      fontSize: 12,
+      fontWeight: '600',
+      marginTop: 4,
+    },
+    seatsBadge: {
+      backgroundColor: colors.background,
+      borderWidth: 1,
+      borderColor: colors.border,
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      borderRadius: RADIUS.full,
+    },
+    seatsText: {
+      color: colors.primary,
+      fontSize: 11,
+      fontWeight: '700',
+    },
+    description: {
+      color: colors.textSecondary,
+      fontSize: 13,
+      lineHeight: 19,
+      marginTop: SPACING.sm + 6,
+    },
+    details: {
+      borderTopWidth: 1,
+      borderTopColor: colors.border,
+      marginTop: SPACING.sm + 6,
+      paddingTop: SPACING.sm + 4,
+      gap: 7,
+    },
+    detailText: {
+      color: colors.textSecondary,
+      fontSize: 12,
+    },
+    footer: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginTop: SPACING.md,
+    },
+    footerLabel: {
+      color: colors.textSecondary,
+      fontSize: 10,
+      fontWeight: '700',
+      letterSpacing: 1,
+    },
+    actionText: {
+      color: colors.primary,
+      fontSize: 12,
+      fontWeight: '700',
+    },
+  });
+}

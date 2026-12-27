@@ -13,10 +13,13 @@ import {
   View,
 } from 'react-native';
 import { useAuth } from '../context/AuthContext';
-import { COLORS, SPACING, RADIUS } from '../theme';
+import { useTheme } from '../context/ThemeContext';
+import { SPACING, RADIUS, type ThemeColors } from '../theme';
 
 export default function AuthScreen() {
   const { signIn, signUp } = useAuth();
+  const { colors } = useTheme();
+  const styles = createStyles(colors);
 
   const [isRegistering, setIsRegistering] = useState(false);
   const [fullName, setFullName] = useState('');
@@ -117,6 +120,7 @@ export default function AuthScreen() {
           <Text style={styles.title}>
             {isRegistering ? 'Create Account' : 'Welcome Back'}
           </Text>
+
           <Text style={styles.description}>
             {isRegistering
               ? 'Register as a student to start booking tutoring sessions.'
@@ -129,7 +133,7 @@ export default function AuthScreen() {
               <TextInput
                 style={styles.input}
                 placeholder="Enter your full name"
-                placeholderTextColor={COLORS.textSecondary}
+                placeholderTextColor={colors.textSecondary}
                 value={fullName}
                 onChangeText={setFullName}
                 autoCapitalize="words"
@@ -139,7 +143,7 @@ export default function AuthScreen() {
               <TextInput
                 style={styles.input}
                 placeholder="Enter your 10-digit Student ID"
-                placeholderTextColor={COLORS.textSecondary}
+                placeholderTextColor={colors.textSecondary}
                 value={studentId}
                 onChangeText={(value) =>
                   setStudentId(value.replace(/\D/g, '').slice(0, 10))
@@ -147,6 +151,7 @@ export default function AuthScreen() {
                 keyboardType="number-pad"
                 maxLength={10}
               />
+
               <Text style={styles.helper}>
                 Your Student ID will automatically be used when booking sessions.
               </Text>
@@ -157,7 +162,7 @@ export default function AuthScreen() {
           <TextInput
             style={styles.input}
             placeholder="Enter your email"
-            placeholderTextColor={COLORS.textSecondary}
+            placeholderTextColor={colors.textSecondary}
             value={email}
             onChangeText={setEmail}
             keyboardType="email-address"
@@ -169,7 +174,7 @@ export default function AuthScreen() {
           <TextInput
             style={styles.input}
             placeholder="Enter your password"
-            placeholderTextColor={COLORS.textSecondary}
+            placeholderTextColor={colors.textSecondary}
             value={password}
             onChangeText={setPassword}
             secureTextEntry
@@ -182,7 +187,7 @@ export default function AuthScreen() {
               <TextInput
                 style={styles.input}
                 placeholder="Confirm your password"
-                placeholderTextColor={COLORS.textSecondary}
+                placeholderTextColor={colors.textSecondary}
                 value={confirmPassword}
                 onChangeText={setConfirmPassword}
                 secureTextEntry
@@ -226,91 +231,95 @@ export default function AuthScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-  },
-  content: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    padding: SPACING.lg,
-  },
-  header: {
-    alignItems: 'center',
-    marginBottom: SPACING.xl,
-  },
-  logo: {
-    color: COLORS.primary,
-    fontSize: 36,
-    fontWeight: '800',
-  },
-  subtitle: {
-    color: COLORS.textSecondary,
-    fontSize: 14,
-    marginTop: SPACING.xs,
-  },
-  card: {
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.xl,
-    padding: SPACING.lg,
-  },
-  title: {
-    color: COLORS.text,
-    fontSize: 26,
-    fontWeight: '800',
-  },
-  description: {
-    color: COLORS.textSecondary,
-    fontSize: 14,
-    lineHeight: 21,
-    marginTop: SPACING.sm,
-    marginBottom: SPACING.lg,
-  },
-  label: {
-    color: COLORS.text,
-    fontWeight: '600',
-    fontSize: 14,
-    marginBottom: SPACING.xs,
-    marginTop: SPACING.sm,
-  },
-  input: {
-    backgroundColor: COLORS.background,
-    borderColor: COLORS.border,
-    borderWidth: 1,
-    borderRadius: RADIUS.md,
-    paddingHorizontal: SPACING.md,
-    paddingVertical: 14,
-    color: COLORS.text,
-    fontSize: 15,
-  },
-  helper: {
-    color: COLORS.textSecondary,
-    fontSize: 12,
-    marginTop: SPACING.xs,
-  },
-  submitButton: {
-    backgroundColor: COLORS.primary,
-    borderRadius: RADIUS.md,
-    padding: SPACING.md,
-    alignItems: 'center',
-    marginTop: SPACING.lg,
-  },
-  disabledButton: {
-    opacity: 0.6,
-  },
-  submitText: {
-    color: '#FFFFFF',
-    fontWeight: '700',
-    fontSize: 16,
-  },
-  switchButton: {
-    alignItems: 'center',
-    marginTop: SPACING.lg,
-  },
-  switchText: {
-    color: COLORS.primary,
-    fontWeight: '600',
-    fontSize: 14,
-  },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    content: {
+      flexGrow: 1,
+      justifyContent: 'center',
+      padding: SPACING.lg,
+    },
+    header: {
+      alignItems: 'center',
+      marginBottom: SPACING.xl,
+    },
+    logo: {
+      color: colors.primary,
+      fontSize: 36,
+      fontWeight: '800',
+    },
+    subtitle: {
+      color: colors.textSecondary,
+      fontSize: 14,
+      marginTop: SPACING.xs,
+    },
+    card: {
+      backgroundColor: colors.surface,
+      borderRadius: RADIUS.xl,
+      padding: SPACING.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    title: {
+      color: colors.text,
+      fontSize: 26,
+      fontWeight: '800',
+    },
+    description: {
+      color: colors.textSecondary,
+      fontSize: 14,
+      lineHeight: 21,
+      marginTop: SPACING.sm,
+      marginBottom: SPACING.lg,
+    },
+    label: {
+      color: colors.text,
+      fontWeight: '600',
+      fontSize: 14,
+      marginBottom: SPACING.xs,
+      marginTop: SPACING.sm,
+    },
+    input: {
+      backgroundColor: colors.background,
+      borderColor: colors.border,
+      borderWidth: 1,
+      borderRadius: RADIUS.md,
+      paddingHorizontal: SPACING.md,
+      paddingVertical: 14,
+      color: colors.text,
+      fontSize: 15,
+    },
+    helper: {
+      color: colors.textSecondary,
+      fontSize: 12,
+      marginTop: SPACING.xs,
+    },
+    submitButton: {
+      backgroundColor: colors.primary,
+      borderRadius: RADIUS.md,
+      padding: SPACING.md,
+      alignItems: 'center',
+      marginTop: SPACING.lg,
+    },
+    disabledButton: {
+      opacity: 0.6,
+    },
+    submitText: {
+      color: '#FFFFFF',
+      fontWeight: '700',
+      fontSize: 16,
+    },
+    switchButton: {
+      alignItems: 'center',
+      marginTop: SPACING.lg,
+    },
+    switchText: {
+      color: colors.primary,
+      fontWeight: '600',
+      fontSize: 14,
+    },
+  });
+}

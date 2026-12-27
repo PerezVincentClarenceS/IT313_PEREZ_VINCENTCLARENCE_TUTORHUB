@@ -17,7 +17,8 @@ import { useNavigation, useRoute, type RouteProp } from '@react-navigation/nativ
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
 import { sessions } from '../data/sessions';
-import { COLORS, RADIUS, SPACING } from '../theme';
+import { RADIUS, SPACING, type ThemeColors } from '../theme';
+import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { createBooking } from '../services/bookingsApi';
 import type { RootStackParamList } from '../navigation/RootNavigator';
@@ -27,6 +28,9 @@ export default function BookSessionScreen() {
   const navigation = useNavigation<
     NativeStackNavigationProp<RootStackParamList, 'BookSession'>
   >();
+
+  const { colors } = useTheme();
+  const styles = createStyles(colors);
 
   const { session: authSession } = useAuth();
 
@@ -149,7 +153,7 @@ export default function BookSessionScreen() {
               topicError ? styles.inputError : null,
             ]}
             placeholder="Example: Understanding the basic concepts"
-            placeholderTextColor={COLORS.textSecondary}
+            placeholderTextColor={colors.textSecondary}
             value={topic}
             onChangeText={(value) => {
               setTopic(value);
@@ -173,7 +177,7 @@ export default function BookSessionScreen() {
             disabled={submitting}
           >
             {submitting ? (
-              <ActivityIndicator color={COLORS.surface} />
+              <ActivityIndicator color="#FFFFFF" />
             ) : (
               <Text style={styles.submitButtonText}>Submit Booking</Text>
             )}
@@ -184,110 +188,127 @@ export default function BookSessionScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  container: { flex: 1, backgroundColor: COLORS.background },
-  content: {
-    padding: SPACING.lg - 2,
-    paddingBottom: SPACING.xxl + 8,
-  },
-  eyebrow: {
-    color: COLORS.primary,
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 1.3,
-    marginTop: 15,
-  },
-  title: {
-    color: COLORS.primaryDark,
-    fontSize: 27,
-    fontWeight: '800',
-    marginTop: 9,
-  },
-  subtitle: {
-    color: COLORS.textSecondary,
-    fontSize: 14,
-    marginTop: 5,
-  },
-  sessionCard: {
-    backgroundColor: '#E4F1EE',
-    borderRadius: RADIUS.lg,
-    padding: SPACING.md,
-    marginTop: SPACING.lg,
-    marginBottom: SPACING.lg,
-  },
-  sessionLabel: {
-    color: COLORS.primary,
-    fontSize: 10,
-    fontWeight: '800',
-    letterSpacing: 1,
-  },
-  sessionSubject: {
-    color: COLORS.primaryDark,
-    fontSize: 17,
-    fontWeight: '800',
-    marginTop: 9,
-  },
-  sessionInfo: {
-    color: COLORS.textSecondary,
-    fontSize: 12,
-    marginTop: 6,
-  },
-  label: {
-    color: COLORS.text,
-    fontSize: 13,
-    fontWeight: '700',
-    marginBottom: 9,
-    marginTop: 14,
-  },
-  studentIdBox: {
-    backgroundColor: '#E4F1EE',
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: RADIUS.md,
-    padding: 14,
-  },
-  studentIdText: {
-    color: COLORS.primaryDark,
-    fontSize: 16,
-    fontWeight: '800',
-  },
-  verifiedText: {
-    color: COLORS.textSecondary,
-    fontSize: 11,
-    marginTop: 5,
-  },
-  input: {
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: RADIUS.md,
-    paddingHorizontal: 14,
-    paddingVertical: 14,
-    color: COLORS.text,
-    fontSize: 14,
-  },
-  topicInput: { minHeight: 105 },
-  inputError: { borderColor: COLORS.danger },
-  errorText: {
-    color: COLORS.danger,
-    fontSize: 12,
-    marginTop: 6,
-  },
-  submitButton: {
-    backgroundColor: COLORS.primary,
-    borderRadius: RADIUS.md,
-    paddingVertical: SPACING.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-    minHeight: 52,
-    marginTop: SPACING.lg,
-  },
-  buttonPressed: { opacity: 0.85 },
-  buttonDisabled: { opacity: 0.6 },
-  submitButtonText: {
-    color: COLORS.surface,
-    fontSize: 14,
-    fontWeight: '800',
-  },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    flex: {
+      flex: 1,
+    },
+    container: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    content: {
+      padding: SPACING.lg - 2,
+      paddingBottom: SPACING.xxl + 8,
+    },
+    eyebrow: {
+      color: colors.primary,
+      fontSize: 11,
+      fontWeight: '800',
+      letterSpacing: 1.3,
+      marginTop: 15,
+    },
+    title: {
+      color: colors.primaryDark,
+      fontSize: 27,
+      fontWeight: '800',
+      marginTop: 9,
+    },
+    subtitle: {
+      color: colors.textSecondary,
+      fontSize: 14,
+      marginTop: 5,
+    },
+    sessionCard: {
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: RADIUS.lg,
+      padding: SPACING.md,
+      marginTop: SPACING.lg,
+      marginBottom: SPACING.lg,
+    },
+    sessionLabel: {
+      color: colors.primary,
+      fontSize: 10,
+      fontWeight: '800',
+      letterSpacing: 1,
+    },
+    sessionSubject: {
+      color: colors.primaryDark,
+      fontSize: 17,
+      fontWeight: '800',
+      marginTop: 9,
+    },
+    sessionInfo: {
+      color: colors.textSecondary,
+      fontSize: 12,
+      marginTop: 6,
+    },
+    label: {
+      color: colors.text,
+      fontSize: 13,
+      fontWeight: '700',
+      marginBottom: 9,
+      marginTop: 14,
+    },
+    studentIdBox: {
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: RADIUS.md,
+      padding: 14,
+    },
+    studentIdText: {
+      color: colors.primaryDark,
+      fontSize: 16,
+      fontWeight: '800',
+    },
+    verifiedText: {
+      color: colors.textSecondary,
+      fontSize: 11,
+      marginTop: 5,
+    },
+    input: {
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: RADIUS.md,
+      paddingHorizontal: 14,
+      paddingVertical: 14,
+      color: colors.text,
+      fontSize: 14,
+    },
+    topicInput: {
+      minHeight: 105,
+    },
+    inputError: {
+      borderColor: colors.danger,
+    },
+    errorText: {
+      color: colors.danger,
+      fontSize: 12,
+      marginTop: 6,
+    },
+    submitButton: {
+      backgroundColor: colors.primary,
+      borderRadius: RADIUS.md,
+      paddingVertical: SPACING.md,
+      alignItems: 'center',
+      justifyContent: 'center',
+      minHeight: 52,
+      marginTop: SPACING.lg,
+    },
+    buttonPressed: {
+      opacity: 0.85,
+    },
+    buttonDisabled: {
+      opacity: 0.6,
+    },
+    submitButtonText: {
+      color: '#FFFFFF',
+      fontSize: 14,
+      fontWeight: '800',
+    },
+  });
+}

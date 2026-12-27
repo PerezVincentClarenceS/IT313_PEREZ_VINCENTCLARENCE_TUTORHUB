@@ -1,4 +1,5 @@
-﻿import { useNavigation, useRoute } from '@react-navigation/native';
+﻿
+import { useNavigation, useRoute } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
@@ -14,7 +15,8 @@ import {
 import { sessions } from '../data/sessions';
 import type { TutorSession } from '../types/tutoring';
 import type { RootStackParamList } from '../navigation/RootNavigator';
-import { COLORS, RADIUS, SPACING } from '../theme';
+import { useTheme } from '../context/ThemeContext';
+import { RADIUS, SPACING, type ThemeColors } from '../theme';
 
 type DetailsRoute = RouteProp<RootStackParamList, 'SessionDetails'>;
 
@@ -22,6 +24,9 @@ export default function SessionDetailsScreen() {
   const route = useRoute<DetailsRoute>();
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+
+  const { colors } = useTheme();
+  const styles = createStyles(colors);
 
   const session: TutorSession | undefined = sessions.find(
     (item) => item.id === route.params.sessionId,
@@ -70,15 +75,18 @@ export default function SessionDetailsScreen() {
         </Text>
 
         <View style={styles.infoCard}>
-          <InfoRow label="Tutor" value={session.tutor} />
+          <InfoRow label="Tutor" value={session.tutor} colors={colors} />
           <InfoRow
             label="Schedule"
             value={`${session.day}, ${session.start_time} - ${session.end_time}`}
+            colors={colors}
           />
-          <InfoRow label="Room" value={session.room} />
+          <InfoRow label="Room" value={session.room} colors={colors} />
           <InfoRow
             label="Available seats"
             value={`${session.seats} seats`}
+            colors={colors}
+            isLast
           />
         </View>
 
@@ -105,111 +113,130 @@ export default function SessionDetailsScreen() {
 function InfoRow({
   label,
   value,
+  colors,
+  isLast = false,
 }: {
   label: string;
   value: string;
+  colors: ThemeColors;
+  isLast?: boolean;
 }) {
   return (
-    <View style={styles.infoRow}>
-      <Text style={styles.infoLabel}>{label}</Text>
-      <Text style={styles.infoValue}>{value}</Text>
+    <View
+      style={[
+        stylesInfo.infoRow,
+        { borderBottomColor: colors.border },
+        isLast && stylesInfo.lastRow,
+      ]}
+    >
+      <Text style={[stylesInfo.infoLabel, { color: colors.textSecondary }]}>
+        {label}
+      </Text>
+      <Text style={[stylesInfo.infoValue, { color: colors.text }]}>
+        {value}
+      </Text>
     </View>
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-  },
-  content: {
-    padding: SPACING.lg - 2,
-    paddingBottom: SPACING.xxl + 8,
-  },
-  backButton: {
-    marginBottom: SPACING.lg + 4,
-    alignSelf: 'flex-start',
-  },
-  backText: {
-    color: COLORS.primary,
-    fontSize: 14,
-    fontWeight: '700',
-  },
-  subjectIcon: {
-    width: 68,
-    height: 68,
-    borderRadius: RADIUS.lg + 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: SPACING.md + 4,
-  },
-  subjectInitial: {
-    color: COLORS.surface,
-    fontSize: 30,
-    fontWeight: '800',
-  },
-  category: {
-    color: COLORS.primary,
-    fontSize: 11,
-    fontWeight: '800',
-    letterSpacing: 1.2,
-  },
-  title: {
-    color: COLORS.primaryDark,
-    fontSize: 27,
-    fontWeight: '800',
-    marginTop: SPACING.xs + 4,
-  },
-  description: {
-    color: COLORS.textSecondary,
-    fontSize: 14,
-    lineHeight: 22,
-    marginTop: SPACING.sm + 4,
-  },
-  infoCard: {
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.lg,
-    padding: SPACING.md + 2,
-    marginTop: SPACING.lg,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
+const stylesInfo = StyleSheet.create({
   infoRow: {
     paddingVertical: 13,
     borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
+  },
+  lastRow: {
+    borderBottomWidth: 0,
   },
   infoLabel: {
-    color: '#94A3B8',
     fontSize: 11,
     fontWeight: '700',
     marginBottom: 5,
   },
   infoValue: {
-    color: COLORS.text,
     fontSize: 14,
-    fontWeight: '700',
-  },
-  bookButton: {
-    backgroundColor: COLORS.primary,
-    paddingVertical: SPACING.md,
-    alignItems: 'center',
-    marginTop: SPACING.lg,
-    borderRadius: RADIUS.md,
-  },
-  buttonPressed: {
-    opacity: 0.85,
-  },
-  bookButtonText: {
-    color: COLORS.surface,
-    fontSize: 14,
-    fontWeight: '800',
-  },
-  notFound: {
-    color: COLORS.text,
-    textAlign: 'center',
-    marginTop: 50,
-    fontSize: 18,
     fontWeight: '700',
   },
 });
+
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    content: {
+      padding: SPACING.lg - 2,
+      paddingBottom: SPACING.xxl + 8,
+    },
+    backButton: {
+      marginBottom: SPACING.lg + 4,
+      alignSelf: 'flex-start',
+    },
+    backText: {
+      color: colors.primary,
+      fontSize: 14,
+      fontWeight: '700',
+    },
+    subjectIcon: {
+      width: 68,
+      height: 68,
+      borderRadius: RADIUS.lg + 2,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: SPACING.md + 4,
+    },
+    subjectInitial: {
+      color: '#FFFFFF',
+      fontSize: 30,
+      fontWeight: '800',
+    },
+    category: {
+      color: colors.primary,
+      fontSize: 11,
+      fontWeight: '800',
+      letterSpacing: 1.2,
+    },
+    title: {
+      color: colors.primaryDark,
+      fontSize: 27,
+      fontWeight: '800',
+      marginTop: SPACING.xs + 4,
+    },
+    description: {
+      color: colors.textSecondary,
+      fontSize: 14,
+      lineHeight: 22,
+      marginTop: SPACING.sm + 4,
+    },
+    infoCard: {
+      backgroundColor: colors.surface,
+      borderRadius: RADIUS.lg,
+      padding: SPACING.md + 2,
+      marginTop: SPACING.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    bookButton: {
+      backgroundColor: colors.primary,
+      paddingVertical: SPACING.md,
+      alignItems: 'center',
+      marginTop: SPACING.lg,
+      borderRadius: RADIUS.md,
+    },
+    buttonPressed: {
+      opacity: 0.85,
+    },
+    bookButtonText: {
+      color: '#FFFFFF',
+      fontSize: 14,
+      fontWeight: '800',
+    },
+    notFound: {
+      color: colors.text,
+      textAlign: 'center',
+      marginTop: 50,
+      fontSize: 18,
+      fontWeight: '700',
+    },
+  });
+}

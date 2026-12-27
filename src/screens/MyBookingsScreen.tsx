@@ -16,7 +16,8 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
 
-import { COLORS, RADIUS, SPACING } from '../theme';
+import { RADIUS, SPACING, type ThemeColors } from '../theme';
+import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import {
   cancelBooking,
@@ -70,6 +71,9 @@ function getDistanceMeters(
 }
 
 export default function MyBookingsScreen() {
+  const { colors } = useTheme();
+  const styles = createStyles(colors);
+
   const { session } = useAuth();
   const userId = session?.user.id;
 
@@ -91,7 +95,6 @@ export default function MyBookingsScreen() {
   const [reminderNotificationIds, setReminderNotificationIds] =
     useState<Record<number, string>>({});
 
-  // Multi-select state
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [hidingSelected, setHidingSelected] = useState(false);
@@ -183,7 +186,7 @@ export default function MyBookingsScreen() {
 
     Alert.alert(
       'Hide selected bookings?',
-      `${idsToHide.length} selected booking(s) will be hidden from My Bookings. The records will remain محفوظ in Supabase.`,
+      `${idsToHide.length} selected booking(s) will be hidden from My Bookings. Their records will remain safely stored in Supabase.`,
       [
         { text: 'Cancel', style: 'cancel' },
         {
@@ -511,7 +514,18 @@ export default function MyBookingsScreen() {
                   : styles.pendingBadge,
             ]}
           >
-            <Text style={styles.statusText}>{item.status}</Text>
+            <Text
+              style={[
+                styles.statusText,
+                isCompleted
+                  ? styles.completedStatusText
+                  : item.status === 'Confirmed'
+                    ? styles.confirmedStatusText
+                    : styles.pendingStatusText,
+              ]}
+            >
+              {item.status}
+            </Text>
           </View>
         </View>
 
@@ -559,7 +573,7 @@ export default function MyBookingsScreen() {
                 onPress={() => void handleCheckIn(item)}
               >
                 {checkingInId === item.id ? (
-                  <ActivityIndicator color={COLORS.surface} />
+                  <ActivityIndicator color="#FFFFFF" />
                 ) : (
                   <Text style={styles.actionButtonText}>Check In</Text>
                 )}
@@ -577,7 +591,7 @@ export default function MyBookingsScreen() {
                 onPress={() => void handleReminder(item)}
               >
                 {remindingId === item.id ? (
-                  <ActivityIndicator color={COLORS.primary} />
+                  <ActivityIndicator color={colors.primary} />
                 ) : (
                   <Text style={styles.reminderText}>Remind Me</Text>
                 )}
@@ -595,7 +609,7 @@ export default function MyBookingsScreen() {
                 onPress={() => void handleCancelReminder(item)}
               >
                 {cancellingReminderId === item.id ? (
-                  <ActivityIndicator color={COLORS.danger} />
+                  <ActivityIndicator color={colors.danger} />
                 ) : (
                   <Text style={styles.cancelReminderText}>
                     Cancel Reminder
@@ -615,7 +629,7 @@ export default function MyBookingsScreen() {
                 onPress={() => handleCancel(item)}
               >
                 {cancellingId === item.id ? (
-                  <ActivityIndicator color={COLORS.danger} />
+                  <ActivityIndicator color={colors.danger} />
                 ) : (
                   <Text style={styles.cancelText}>Cancel Booking</Text>
                 )}
@@ -716,7 +730,7 @@ export default function MyBookingsScreen() {
           ]}
         >
           {hidingSelected ? (
-            <ActivityIndicator color={COLORS.surface} />
+            <ActivityIndicator color="#FFFFFF" />
           ) : (
             <Text style={styles.deleteSelectedText}>
               Delete Selected ({selectedIds.size})
@@ -727,7 +741,7 @@ export default function MyBookingsScreen() {
 
       {loading ? (
         <View style={styles.center}>
-          <ActivityIndicator size="large" color={COLORS.primary} />
+          <ActivityIndicator size="large" color={colors.primary} />
           <Text style={styles.emptySubtitle}>Loading your bookings...</Text>
         </View>
       ) : error ? (
@@ -755,7 +769,7 @@ export default function MyBookingsScreen() {
             <RefreshControl
               refreshing={refreshing}
               onRefresh={() => void loadBookings(true)}
-              tintColor={COLORS.primary}
+              tintColor={colors.primary}
             />
           }
           ListEmptyComponent={
@@ -777,350 +791,366 @@ export default function MyBookingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-  },
-  header: {
-    paddingHorizontal: SPACING.lg,
-    paddingTop: SPACING.lg,
-  },
-  headerTop: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: SPACING.sm,
-  },
-  headerTitleArea: {
-    flex: 1,
-  },
-  title: {
-    color: COLORS.primaryDark,
-    fontSize: 27,
-    fontWeight: '900',
-  },
-  subtitle: {
-    color: COLORS.textSecondary,
-    fontSize: 13,
-    marginTop: 5,
-  },
-  selectButton: {
-    backgroundColor: COLORS.primary,
-    borderRadius: RADIUS.md,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-  },
-  selectButtonText: {
-    color: COLORS.surface,
-    fontSize: 12,
-    fontWeight: '800',
-  },
-  filters: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.md,
-    gap: 8,
-  },
-  filterButton: {
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.full,
-    paddingVertical: 9,
-    paddingHorizontal: 14,
-  },
-  activeFilter: {
-    backgroundColor: COLORS.primary,
-    borderColor: COLORS.primary,
-  },
-  filterText: {
-    color: COLORS.textSecondary,
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  activeFilterText: {
-    color: COLORS.surface,
-  },
-  selectionToolbar: {
-    marginHorizontal: SPACING.md,
-    marginBottom: SPACING.sm,
-    padding: SPACING.md,
-    backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: RADIUS.md,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: SPACING.sm,
-  },
-  selectedCount: {
-    color: COLORS.primaryDark,
-    fontSize: 14,
-    fontWeight: '800',
-  },
-  selectionDescription: {
-    color: COLORS.textSecondary,
-    fontSize: 11,
-    marginTop: 3,
-  },
-  selectAllButton: {
-    borderWidth: 1,
-    borderColor: COLORS.primary,
-    borderRadius: RADIUS.md,
-    paddingHorizontal: 12,
-    paddingVertical: 9,
-  },
-  selectAllText: {
-    color: COLORS.primary,
-    fontSize: 12,
-    fontWeight: '800',
-  },
-  deleteSelectedButton: {
-    backgroundColor: COLORS.danger,
-    borderRadius: RADIUS.md,
-    padding: 13,
-    marginHorizontal: SPACING.md,
-    marginBottom: SPACING.md,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  deleteSelectedText: {
-    color: COLORS.surface,
-    fontSize: 13,
-    fontWeight: '800',
-  },
-  listContent: {
-    paddingHorizontal: SPACING.md,
-    paddingBottom: SPACING.xl,
-  },
-  emptyList: {
-    flexGrow: 1,
-  },
-  bookingCard: {
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.lg,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    padding: SPACING.md,
-    marginBottom: SPACING.md,
-  },
-  selectedCard: {
-    borderColor: COLORS.primary,
-    borderWidth: 2,
-    backgroundColor: '#F0F8F6',
-  },
-  cardTop: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-    gap: SPACING.sm,
-  },
-  checkboxTouch: {
-    paddingTop: 2,
-    paddingRight: 3,
-  },
-  checkbox: {
-    width: 23,
-    height: 23,
-    borderRadius: 6,
-    borderWidth: 2,
-    borderColor: COLORS.textSecondary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  checkboxSelected: {
-    backgroundColor: COLORS.primary,
-    borderColor: COLORS.primary,
-  },
-  checkboxTick: {
-    color: COLORS.surface,
-    fontSize: 15,
-    fontWeight: '900',
-    lineHeight: 18,
-  },
-  cardHeading: {
-    flex: 1,
-  },
-  subject: {
-    color: COLORS.primaryDark,
-    fontSize: 16,
-    fontWeight: '800',
-  },
-  tutor: {
-    color: COLORS.textSecondary,
-    fontSize: 12,
-    marginTop: 4,
-  },
-  statusBadge: {
-    borderRadius: RADIUS.full,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-  },
-  pendingBadge: {
-    backgroundColor: '#FEF3C7',
-  },
-  confirmedBadge: {
-    backgroundColor: '#DBEAFE',
-  },
-  completedBadge: {
-    backgroundColor: '#DCFCE7',
-  },
-  statusText: {
-    color: COLORS.text,
-    fontSize: 10,
-    fontWeight: '800',
-  },
-  detail: {
-    color: COLORS.textSecondary,
-    fontSize: 12,
-    marginTop: 8,
-  },
-  separator: {
-    height: 1,
-    backgroundColor: COLORS.border,
-    marginVertical: SPACING.md,
-  },
-  topicLabel: {
-    color: COLORS.textSecondary,
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  topic: {
-    color: COLORS.text,
-    fontSize: 13,
-    marginTop: 4,
-  },
-  studentId: {
-    color: COLORS.textSecondary,
-    fontSize: 11,
-    marginTop: 8,
-  },
-  checkedIn: {
-    color: COLORS.success,
-    fontSize: 12,
-    fontWeight: '800',
-    marginTop: 10,
-  },
-  selectionHint: {
-    color: COLORS.primary,
-    fontSize: 11,
-    fontWeight: '700',
-    marginTop: SPACING.md,
-  },
-  bookAgainButton: {
-    backgroundColor: COLORS.primary,
-    borderRadius: RADIUS.md,
-    padding: 12,
-    alignItems: 'center',
-    marginTop: SPACING.md,
-  },
-  bookAgainText: {
-    color: COLORS.surface,
-    fontSize: 13,
-    fontWeight: '800',
-  },
-  checkInButton: {
-    backgroundColor: COLORS.primary,
-    borderRadius: RADIUS.md,
-    padding: 12,
-    alignItems: 'center',
-    marginTop: SPACING.md,
-  },
-  reminderButton: {
-    borderWidth: 1,
-    borderColor: COLORS.primary,
-    borderRadius: RADIUS.md,
-    padding: 12,
-    alignItems: 'center',
-    marginTop: SPACING.sm,
-  },
-  reminderText: {
-    color: COLORS.primary,
-    fontSize: 12,
-    fontWeight: '800',
-  },
-  cancelReminderButton: {
-    borderWidth: 1,
-    borderColor: COLORS.danger,
-    borderRadius: RADIUS.md,
-    padding: 12,
-    alignItems: 'center',
-    marginTop: SPACING.sm,
-  },
-  cancelReminderText: {
-    color: COLORS.danger,
-    fontSize: 12,
-    fontWeight: '800',
-  },
-  actionButtonText: {
-    color: COLORS.surface,
-    fontSize: 12,
-    fontWeight: '800',
-  },
-  cancelButton: {
-    borderWidth: 1,
-    borderColor: COLORS.danger,
-    borderRadius: RADIUS.md,
-    padding: 11,
-    alignItems: 'center',
-    marginTop: SPACING.sm,
-  },
-  cancelText: {
-    color: COLORS.danger,
-    fontSize: 12,
-    fontWeight: '800',
-  },
-  pressed: {
-    opacity: 0.7,
-  },
-  disabled: {
-    opacity: 0.5,
-  },
-  center: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: SPACING.xl,
-  },
-  emptyIcon: {
-    width: 72,
-    height: 72,
-    borderRadius: RADIUS.xl,
-    backgroundColor: '#E4F1EE',
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: SPACING.md,
-  },
-  emptyIconText: {
-    color: COLORS.primary,
-    fontSize: 32,
-    fontWeight: '800',
-  },
-  emptyTitle: {
-    color: COLORS.primaryDark,
-    fontSize: 19,
-    fontWeight: '800',
-    textAlign: 'center',
-  },
-  emptySubtitle: {
-    color: COLORS.textSecondary,
-    fontSize: 13,
-    lineHeight: 20,
-    textAlign: 'center',
-    marginTop: SPACING.sm,
-  },
-  retryButton: {
-    backgroundColor: COLORS.primary,
-    borderRadius: RADIUS.md,
-    paddingHorizontal: 22,
-    paddingVertical: 11,
-    marginTop: SPACING.md,
-  },
-  retryText: {
-    color: COLORS.surface,
-    fontWeight: '800',
-  },
-});
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    container: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    header: {
+      paddingHorizontal: SPACING.lg,
+      paddingTop: SPACING.lg,
+    },
+    headerTop: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: SPACING.sm,
+    },
+    headerTitleArea: {
+      flex: 1,
+    },
+    title: {
+      color: colors.primaryDark,
+      fontSize: 27,
+      fontWeight: '900',
+    },
+    subtitle: {
+      color: colors.textSecondary,
+      fontSize: 13,
+      marginTop: 5,
+    },
+    selectButton: {
+      backgroundColor: colors.primary,
+      borderRadius: RADIUS.md,
+      paddingHorizontal: 16,
+      paddingVertical: 10,
+    },
+    selectButtonText: {
+      color: '#FFFFFF',
+      fontSize: 12,
+      fontWeight: '800',
+    },
+    filters: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      paddingHorizontal: SPACING.md,
+      paddingVertical: SPACING.md,
+      gap: 8,
+    },
+    filterButton: {
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+      borderRadius: RADIUS.full,
+      paddingVertical: 9,
+      paddingHorizontal: 14,
+    },
+    activeFilter: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
+    },
+    filterText: {
+      color: colors.textSecondary,
+      fontSize: 12,
+      fontWeight: '700',
+    },
+    activeFilterText: {
+      color: '#FFFFFF',
+    },
+    selectionToolbar: {
+      marginHorizontal: SPACING.md,
+      marginBottom: SPACING.sm,
+      padding: SPACING.md,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: RADIUS.md,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: SPACING.sm,
+    },
+    selectedCount: {
+      color: colors.primaryDark,
+      fontSize: 14,
+      fontWeight: '800',
+    },
+    selectionDescription: {
+      color: colors.textSecondary,
+      fontSize: 11,
+      marginTop: 3,
+    },
+    selectAllButton: {
+      borderWidth: 1,
+      borderColor: colors.primary,
+      borderRadius: RADIUS.md,
+      paddingHorizontal: 12,
+      paddingVertical: 9,
+    },
+    selectAllText: {
+      color: colors.primary,
+      fontSize: 12,
+      fontWeight: '800',
+    },
+    deleteSelectedButton: {
+      backgroundColor: colors.danger,
+      borderRadius: RADIUS.md,
+      padding: 13,
+      marginHorizontal: SPACING.md,
+      marginBottom: SPACING.md,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    deleteSelectedText: {
+      color: '#FFFFFF',
+      fontSize: 13,
+      fontWeight: '800',
+    },
+    listContent: {
+      paddingHorizontal: SPACING.md,
+      paddingBottom: SPACING.xl,
+    },
+    emptyList: {
+      flexGrow: 1,
+    },
+    bookingCard: {
+      backgroundColor: colors.surface,
+      borderRadius: RADIUS.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      padding: SPACING.md,
+      marginBottom: SPACING.md,
+    },
+    selectedCard: {
+      borderColor: colors.primary,
+      borderWidth: 2,
+      backgroundColor: colors.background,
+    },
+    cardTop: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      justifyContent: 'space-between',
+      gap: SPACING.sm,
+    },
+    checkboxTouch: {
+      paddingTop: 2,
+      paddingRight: 3,
+    },
+    checkbox: {
+      width: 23,
+      height: 23,
+      borderRadius: 6,
+      borderWidth: 2,
+      borderColor: colors.textSecondary,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    checkboxSelected: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
+    },
+    checkboxTick: {
+      color: '#FFFFFF',
+      fontSize: 15,
+      fontWeight: '900',
+      lineHeight: 18,
+    },
+    cardHeading: {
+      flex: 1,
+    },
+    subject: {
+      color: colors.primaryDark,
+      fontSize: 16,
+      fontWeight: '800',
+    },
+    tutor: {
+      color: colors.textSecondary,
+      fontSize: 12,
+      marginTop: 4,
+    },
+    statusBadge: {
+      borderRadius: RADIUS.full,
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      backgroundColor: colors.background,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    pendingBadge: {
+      borderColor: colors.warning,
+    },
+    confirmedBadge: {
+      borderColor: colors.primary,
+    },
+    completedBadge: {
+      borderColor: colors.success,
+    },
+    statusText: {
+      color: colors.text,
+      fontSize: 10,
+      fontWeight: '800',
+    },
+    pendingStatusText: {
+      color: colors.warning,
+    },
+    confirmedStatusText: {
+      color: colors.primary,
+    },
+    completedStatusText: {
+      color: colors.success,
+    },
+    detail: {
+      color: colors.textSecondary,
+      fontSize: 12,
+      marginTop: 8,
+    },
+    separator: {
+      height: 1,
+      backgroundColor: colors.border,
+      marginVertical: SPACING.md,
+    },
+    topicLabel: {
+      color: colors.textSecondary,
+      fontSize: 11,
+      fontWeight: '700',
+    },
+    topic: {
+      color: colors.text,
+      fontSize: 13,
+      marginTop: 4,
+    },
+    studentId: {
+      color: colors.textSecondary,
+      fontSize: 11,
+      marginTop: 8,
+    },
+    checkedIn: {
+      color: colors.success,
+      fontSize: 12,
+      fontWeight: '800',
+      marginTop: 10,
+    },
+    selectionHint: {
+      color: colors.primary,
+      fontSize: 11,
+      fontWeight: '700',
+      marginTop: SPACING.md,
+    },
+    bookAgainButton: {
+      backgroundColor: colors.primary,
+      borderRadius: RADIUS.md,
+      padding: 12,
+      alignItems: 'center',
+      marginTop: SPACING.md,
+    },
+    bookAgainText: {
+      color: '#FFFFFF',
+      fontSize: 13,
+      fontWeight: '800',
+    },
+    checkInButton: {
+      backgroundColor: colors.primary,
+      borderRadius: RADIUS.md,
+      padding: 12,
+      alignItems: 'center',
+      marginTop: SPACING.md,
+    },
+    reminderButton: {
+      borderWidth: 1,
+      borderColor: colors.primary,
+      borderRadius: RADIUS.md,
+      padding: 12,
+      alignItems: 'center',
+      marginTop: SPACING.sm,
+    },
+    reminderText: {
+      color: colors.primary,
+      fontSize: 12,
+      fontWeight: '800',
+    },
+    cancelReminderButton: {
+      borderWidth: 1,
+      borderColor: colors.danger,
+      borderRadius: RADIUS.md,
+      padding: 12,
+      alignItems: 'center',
+      marginTop: SPACING.sm,
+    },
+    cancelReminderText: {
+      color: colors.danger,
+      fontSize: 12,
+      fontWeight: '800',
+    },
+    actionButtonText: {
+      color: '#FFFFFF',
+      fontSize: 12,
+      fontWeight: '800',
+    },
+    cancelButton: {
+      borderWidth: 1,
+      borderColor: colors.danger,
+      borderRadius: RADIUS.md,
+      padding: 11,
+      alignItems: 'center',
+      marginTop: SPACING.sm,
+    },
+    cancelText: {
+      color: colors.danger,
+      fontSize: 12,
+      fontWeight: '800',
+    },
+    pressed: {
+      opacity: 0.7,
+    },
+    disabled: {
+      opacity: 0.5,
+    },
+    center: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      padding: SPACING.xl,
+    },
+    emptyIcon: {
+      width: 72,
+      height: 72,
+      borderRadius: RADIUS.xl,
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: SPACING.md,
+    },
+    emptyIconText: {
+      color: colors.primary,
+      fontSize: 32,
+      fontWeight: '800',
+    },
+    emptyTitle: {
+      color: colors.primaryDark,
+      fontSize: 19,
+      fontWeight: '800',
+      textAlign: 'center',
+    },
+    emptySubtitle: {
+      color: colors.textSecondary,
+      fontSize: 13,
+      lineHeight: 20,
+      textAlign: 'center',
+      marginTop: SPACING.sm,
+    },
+    retryButton: {
+      backgroundColor: colors.primary,
+      borderRadius: RADIUS.md,
+      paddingHorizontal: 22,
+      paddingVertical: 11,
+      marginTop: SPACING.md,
+    },
+    retryText: {
+      color: '#FFFFFF',
+      fontWeight: '800',
+    },
+  });
+}

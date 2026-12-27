@@ -16,8 +16,9 @@ import { useFocusEffect } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../context/AuthContext';
+import { useTheme } from '../context/ThemeContext';
 import { supabase } from '../config/supabase';
-import { COLORS, SPACING, RADIUS } from '../theme';
+import { SPACING, RADIUS, type ThemeColors, type ThemeName } from '../theme';
 
 type BookingRow = {
   id: number;
@@ -26,8 +27,47 @@ type BookingRow = {
   created_at: string;
 };
 
+const themeOptions: {
+  key: ThemeName;
+  label: string;
+  description: string;
+  icon: keyof typeof Ionicons.glyphMap;
+  preview: string;
+}[] = [
+  {
+    key: 'light',
+    label: 'Light Mode',
+    description: 'Clean and bright appearance',
+    icon: 'sunny-outline',
+    preview: '#FFFFFF',
+  },
+  {
+    key: 'dark',
+    label: 'Dark Mode',
+    description: 'Comfortable darker appearance',
+    icon: 'moon-outline',
+    preview: '#1B2927',
+  },
+  {
+    key: 'pink',
+    label: 'Pink Mode',
+    description: 'Soft pink appearance',
+    icon: 'heart-outline',
+    preview: '#F472B6',
+  },
+  {
+    key: 'lime',
+    label: 'Light Lime Green Mode',
+    description: 'Fresh light green appearance',
+    icon: 'leaf-outline',
+    preview: '#A3E635',
+  },
+];
+
 export default function ProfileScreen() {
   const { session, signOut } = useAuth();
+  const { theme, colors, setTheme } = useTheme();
+  const styles = createStyles(colors);
   const user = session?.user;
 
   const [fullName, setFullName] = useState(user?.user_metadata?.full_name ?? '');
@@ -69,10 +109,13 @@ export default function ProfileScreen() {
 
       setTotalBookings(visibleBookings.length);
       setCompletedBookings(
-        visibleBookings.filter((booking) => booking.status === 'Completed').length,
+        visibleBookings.filter(
+          (booking) => booking.status === 'Completed',
+        ).length,
       );
 
       const registeredStudentId = user.user_metadata?.student_id;
+
       if (registeredStudentId) {
         setStudentId(registeredStudentId);
       } else if (bookings.length > 0) {
@@ -115,9 +158,11 @@ export default function ProfileScreen() {
     }
 
     setSaving(true);
+
     const { error } = await supabase.auth.updateUser({
       data: { full_name: trimmedName },
     });
+
     setSaving(false);
 
     if (error) {
@@ -131,7 +176,8 @@ export default function ProfileScreen() {
   };
 
   const changePhoto = async () => {
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    const permission =
+      await ImagePicker.requestMediaLibraryPermissionsAsync();
 
     if (!permission.granted) {
       Alert.alert(
@@ -190,14 +236,24 @@ export default function ProfileScreen() {
 
   return (
     <View style={styles.screen}>
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
         <View style={styles.header}>
           <View>
             <Text style={styles.headerTitle}>My Profile</Text>
-            <Text style={styles.headerSubtitle}>Manage your student account</Text>
+            <Text style={styles.headerSubtitle}>
+              Manage your student account
+            </Text>
           </View>
+
           <View style={styles.headerIcon}>
-            <Ionicons name="person-outline" size={23} color={COLORS.primary} />
+            <Ionicons
+              name="person-outline"
+              size={23}
+              color={colors.primary}
+            />
           </View>
         </View>
 
@@ -210,13 +266,16 @@ export default function ProfileScreen() {
                 <Text style={styles.avatarText}>{initials}</Text>
               </View>
             )}
+
             <View style={styles.cameraButton}>
               <Ionicons name="camera" size={15} color="#FFFFFF" />
             </View>
           </Pressable>
 
           <Text style={styles.name}>{fullName || 'Student'}</Text>
-          <Text style={styles.email}>{user?.email ?? 'No email available'}</Text>
+          <Text style={styles.email}>
+            {user?.email ?? 'No email available'}
+          </Text>
 
           <Pressable
             style={styles.editButton}
@@ -231,34 +290,64 @@ export default function ProfileScreen() {
         </View>
 
         <Text style={styles.sectionTitle}>Booking Overview</Text>
+
         <View style={styles.statsRow}>
           <View style={styles.statCard}>
             <View style={styles.statIcon}>
-              <Ionicons name="calendar-outline" size={21} color={COLORS.primary} />
+              <Ionicons
+                name="calendar-outline"
+                size={21}
+                color={colors.primary}
+              />
             </View>
-            <Text style={styles.statNumber}>{loading ? '...' : totalBookings}</Text>
+            <Text style={styles.statNumber}>
+              {loading ? '...' : totalBookings}
+            </Text>
             <Text style={styles.statLabel}>Total Bookings</Text>
           </View>
 
           <View style={styles.statCard}>
             <View style={[styles.statIcon, styles.completedIcon]}>
-              <Ionicons name="checkmark-circle-outline" size={21} color="#15803D" />
+              <Ionicons
+                name="checkmark-circle-outline"
+                size={21}
+                color={colors.success}
+              />
             </View>
-            <Text style={styles.statNumber}>{loading ? '...' : completedBookings}</Text>
+            <Text style={styles.statNumber}>
+              {loading ? '...' : completedBookings}
+            </Text>
             <Text style={styles.statLabel}>Completed</Text>
           </View>
         </View>
 
         <Text style={styles.sectionTitle}>Account Information</Text>
+
         <View style={styles.infoCard}>
-          <InfoRow icon="card-outline" label="Student ID" value={studentId} />
+          <InfoRow
+            icon="card-outline"
+            label="Student ID"
+            value={studentId}
+            colors={colors}
+          />
           <View style={styles.separator} />
-          <InfoRow icon="mail-outline" label="Email Address" value={user?.email ?? 'Not available'} />
+          <InfoRow
+            icon="mail-outline"
+            label="Email Address"
+            value={user?.email ?? 'Not available'}
+            colors={colors}
+          />
           <View style={styles.separator} />
-          <InfoRow icon="time-outline" label="Member Since" value={memberSince || 'Loading...'} />
+          <InfoRow
+            icon="time-outline"
+            label="Member Since"
+            value={memberSince || 'Loading...'}
+            colors={colors}
+          />
         </View>
 
         <Text style={styles.sectionTitle}>Account Settings</Text>
+
         <View style={styles.infoCard}>
           <SettingRow
             icon="person-outline"
@@ -267,24 +356,96 @@ export default function ProfileScreen() {
               setNameInput(fullName);
               setEditVisible(true);
             }}
+            colors={colors}
           />
           <View style={styles.separator} />
-          <SettingRow icon="image-outline" label="Change Profile Photo" onPress={changePhoto} />
+          <SettingRow
+            icon="image-outline"
+            label="Change Profile Photo"
+            onPress={changePhoto}
+            colors={colors}
+          />
           <View style={styles.separator} />
-          <SettingRow icon="refresh-outline" label="Refresh Profile" onPress={loadProfile} />
+          <SettingRow
+            icon="refresh-outline"
+            label="Refresh Profile"
+            onPress={loadProfile}
+            colors={colors}
+          />
+        </View>
+
+        <Text style={styles.sectionTitle}>Appearance</Text>
+        <Text style={styles.themeSubtitle}>
+          Choose how TutorHub looks. Your choice is saved automatically.
+        </Text>
+
+        <View style={styles.infoCard}>
+          {themeOptions.map((option, index) => {
+            const selected = theme === option.key;
+
+            return (
+              <View key={option.key}>
+                <Pressable
+                  style={[
+                    styles.themeOption,
+                    selected && styles.selectedThemeOption,
+                  ]}
+                  onPress={() => {
+                    void setTheme(option.key);
+                  }}
+                >
+                  <View
+                    style={[
+                      styles.themeIcon,
+                      { backgroundColor: option.preview },
+                    ]}
+                  >
+                    <Ionicons
+                      name={option.icon}
+                      size={20}
+                      color={
+                        option.key === 'dark' ? '#FFFFFF' : colors.primaryDark
+                      }
+                    />
+                  </View>
+
+                  <View style={styles.themeTextContainer}>
+                    <Text style={styles.themeLabel}>{option.label}</Text>
+                    <Text style={styles.themeDescription}>
+                      {option.description}
+                    </Text>
+                  </View>
+
+                  {selected && (
+                    <Ionicons
+                      name="checkmark-circle"
+                      size={23}
+                      color={colors.primary}
+                    />
+                  )}
+                </Pressable>
+
+                {index < themeOptions.length - 1 && (
+                  <View style={styles.separator} />
+                )}
+              </View>
+            );
+          })}
         </View>
 
         <Pressable style={styles.logoutButton} onPress={confirmLogout}>
-          <Ionicons name="log-out-outline" size={20} color="#DC2626" />
+          <Ionicons name="log-out-outline" size={20} color={colors.danger} />
           <Text style={styles.logoutText}>Log Out</Text>
         </Pressable>
 
-        <Text style={styles.footer}>TutorHub - Student Learning Community</Text>
+        <Text style={styles.footer}>
+          TutorHub - Student Learning Community
+        </Text>
       </ScrollView>
 
       {saving && (
         <View style={styles.savingOverlay}>
-          <ActivityIndicator size="large" color={COLORS.primary} />
+          <ActivityIndicator size="large" color={colors.primary} />
           <Text style={styles.savingText}>Saving changes...</Text>
         </View>
       )}
@@ -299,19 +460,29 @@ export default function ProfileScreen() {
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>Edit Your Profile</Text>
             <Text style={styles.inputLabel}>Full Name</Text>
+
             <TextInput
               value={nameInput}
               onChangeText={setNameInput}
               placeholder="Enter your full name"
-              placeholderTextColor={COLORS.textSecondary}
+              placeholderTextColor={colors.textSecondary}
               style={styles.nameInput}
               autoCapitalize="words"
             />
+
             <View style={styles.modalActions}>
-              <Pressable style={styles.cancelButton} onPress={() => setEditVisible(false)}>
+              <Pressable
+                style={styles.cancelButton}
+                onPress={() => setEditVisible(false)}
+              >
                 <Text style={styles.cancelText}>Cancel</Text>
               </Pressable>
-              <Pressable style={styles.saveButton} onPress={saveName} disabled={saving}>
+
+              <Pressable
+                style={styles.saveButton}
+                onPress={saveName}
+                disabled={saving}
+              >
                 <Text style={styles.saveText}>Save Changes</Text>
               </Pressable>
             </View>
@@ -326,17 +497,23 @@ function InfoRow({
   icon,
   label,
   value,
+  colors,
 }: {
   icon: keyof typeof Ionicons.glyphMap;
   label: string;
   value: string;
+  colors: ThemeColors;
 }) {
   return (
-    <View style={styles.infoRow}>
-      <Ionicons name={icon} size={20} color={COLORS.primary} />
-      <View style={styles.infoText}>
-        <Text style={styles.infoLabel}>{label}</Text>
-        <Text style={styles.infoValue}>{value}</Text>
+    <View style={rowStyles.infoRow}>
+      <Ionicons name={icon} size={20} color={colors.primary} />
+      <View style={rowStyles.infoText}>
+        <Text style={[rowStyles.infoLabel, { color: colors.textSecondary }]}>
+          {label}
+        </Text>
+        <Text style={[rowStyles.infoValue, { color: colors.text }]}>
+          {value}
+        </Text>
       </View>
     </View>
   );
@@ -346,124 +523,341 @@ function SettingRow({
   icon,
   label,
   onPress,
+  colors,
 }: {
   icon: keyof typeof Ionicons.glyphMap;
   label: string;
   onPress: () => void;
+  colors: ThemeColors;
 }) {
   return (
-    <Pressable style={styles.settingRow} onPress={onPress}>
-      <Ionicons name={icon} size={20} color={COLORS.primary} />
-      <Text style={styles.settingLabel}>{label}</Text>
-      <Ionicons name="chevron-forward" size={18} color={COLORS.textSecondary} />
+    <Pressable style={rowStyles.settingRow} onPress={onPress}>
+      <Ionicons name={icon} size={20} color={colors.primary} />
+      <Text style={[rowStyles.settingLabel, { color: colors.text }]}>
+        {label}
+      </Text>
+      <Ionicons
+        name="chevron-forward"
+        size={18}
+        color={colors.textSecondary}
+      />
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: COLORS.background },
-  content: { padding: SPACING.md, paddingBottom: 36 },
-  header: {
+const rowStyles = StyleSheet.create({
+  infoRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: SPACING.lg,
-    marginTop: SPACING.sm,
+    paddingVertical: 15,
+    gap: 13,
   },
-  headerTitle: { fontSize: 27, fontWeight: '800', color: COLORS.primaryDark },
-  headerSubtitle: { color: COLORS.textSecondary, fontSize: 13, marginTop: 4 },
-  headerIcon: {
-    width: 43, height: 43, borderRadius: 14, backgroundColor: '#DCEFEA',
-    alignItems: 'center', justifyContent: 'center',
+  infoText: {
+    flex: 1,
   },
-  profileCard: {
-    backgroundColor: COLORS.surface, borderRadius: RADIUS.xl,
-    padding: SPACING.lg, alignItems: 'center', marginBottom: SPACING.xl,
-    borderWidth: 1, borderColor: COLORS.border,
+  infoLabel: {
+    fontSize: 11,
   },
-  avatarContainer: { marginBottom: 12 },
-  avatar: {
-    width: 94, height: 94, borderRadius: 47, backgroundColor: COLORS.primary,
-    alignItems: 'center', justifyContent: 'center',
+  infoValue: {
+    fontSize: 14,
+    fontWeight: '700',
+    marginTop: 3,
   },
-  avatarText: { color: '#FFFFFF', fontSize: 32, fontWeight: '800' },
-  cameraButton: {
-    position: 'absolute', right: 0, bottom: 0, backgroundColor: COLORS.accent,
-    width: 31, height: 31, borderRadius: 16, borderWidth: 3,
-    borderColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center',
-  },
-  name: { fontSize: 21, fontWeight: '800', color: COLORS.text },
-  email: { color: COLORS.textSecondary, fontSize: 13, marginTop: 5 },
-  editButton: {
-    flexDirection: 'row', alignItems: 'center', gap: 8,
-    backgroundColor: COLORS.primary, paddingHorizontal: 20,
-    paddingVertical: 11, borderRadius: RADIUS.full, marginTop: 17,
-  },
-  editButtonText: { color: '#FFFFFF', fontWeight: '700', fontSize: 13 },
-  sectionTitle: {
-    fontSize: 17, fontWeight: '800', color: COLORS.primaryDark, marginBottom: 11,
-  },
-  statsRow: { flexDirection: 'row', gap: 12, marginBottom: SPACING.xl },
-  statCard: {
-    flex: 1, backgroundColor: COLORS.surface, borderRadius: RADIUS.lg,
-    padding: 15, borderWidth: 1, borderColor: COLORS.border,
-  },
-  statIcon: {
-    width: 39, height: 39, borderRadius: 12, backgroundColor: '#DCEFEA',
-    alignItems: 'center', justifyContent: 'center', marginBottom: 12,
-  },
-  completedIcon: { backgroundColor: '#DCFCE7' },
-  statNumber: { fontSize: 27, fontWeight: '800', color: COLORS.primaryDark },
-  statLabel: { color: COLORS.textSecondary, fontSize: 12, marginTop: 3 },
-  infoCard: {
-    backgroundColor: COLORS.surface, borderRadius: RADIUS.lg,
-    paddingHorizontal: 15, marginBottom: SPACING.xl,
-    borderWidth: 1, borderColor: COLORS.border,
-  },
-  infoRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 15, gap: 13 },
-  infoText: { flex: 1 },
-  infoLabel: { color: COLORS.textSecondary, fontSize: 11 },
-  infoValue: { color: COLORS.text, fontSize: 14, fontWeight: '700', marginTop: 3 },
-  separator: { height: 1, backgroundColor: COLORS.border },
-  settingRow: { flexDirection: 'row', alignItems: 'center', gap: 13, paddingVertical: 17 },
-  settingLabel: { flex: 1, color: COLORS.text, fontSize: 14, fontWeight: '600' },
-  logoutButton: {
-    height: 53, borderRadius: RADIUS.lg, borderWidth: 1,
-    borderColor: '#FECACA', backgroundColor: '#FEF2F2',
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center',
-    gap: 9, marginTop: 2,
-  },
-  logoutText: { color: '#DC2626', fontSize: 15, fontWeight: '800' },
-  footer: {
-    color: COLORS.textSecondary, fontSize: 11, textAlign: 'center', marginTop: 23,
-  },
-  modalBackdrop: {
-    flex: 1, backgroundColor: 'rgba(0,0,0,0.45)',
-    justifyContent: 'center', padding: 22,
-  },
-  modalCard: { backgroundColor: COLORS.surface, borderRadius: RADIUS.xl, padding: 22 },
-  modalTitle: { color: COLORS.primaryDark, fontSize: 20, fontWeight: '800', marginBottom: 20 },
-  inputLabel: { color: COLORS.textSecondary, fontSize: 13, marginBottom: 7 },
-  nameInput: {
-    borderWidth: 1, borderColor: COLORS.border, borderRadius: RADIUS.md,
-    paddingHorizontal: 14, paddingVertical: 12, color: COLORS.text, fontSize: 15,
-  },
-  modalActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 22 },
-  cancelButton: {
-    paddingHorizontal: 17, paddingVertical: 12, borderRadius: RADIUS.md,
-    backgroundColor: '#F1F5F9',
-  },
-  cancelText: { color: COLORS.text, fontWeight: '700' },
-  saveButton: {
-    paddingHorizontal: 17, paddingVertical: 12, borderRadius: RADIUS.md,
-    backgroundColor: COLORS.primary,
-  },
-  saveText: { color: '#FFFFFF', fontWeight: '700' },
-  savingOverlay: {
-    ...StyleSheet.absoluteFill,
-    backgroundColor: 'rgba(255,255,255,0.75)',
+  settingRow: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    gap: 13,
+    paddingVertical: 17,
   },
-  savingText: { marginTop: 10, color: COLORS.primary, fontWeight: '700' },
+  settingLabel: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '600',
+  },
 });
+
+function createStyles(colors: ThemeColors) {
+  return StyleSheet.create({
+    screen: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    content: {
+      padding: SPACING.md,
+      paddingBottom: 36,
+    },
+    header: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      marginBottom: SPACING.lg,
+      marginTop: SPACING.sm,
+    },
+    headerTitle: {
+      fontSize: 27,
+      fontWeight: '800',
+      color: colors.primaryDark,
+    },
+    headerSubtitle: {
+      color: colors.textSecondary,
+      fontSize: 13,
+      marginTop: 4,
+    },
+    headerIcon: {
+      width: 43,
+      height: 43,
+      borderRadius: 14,
+      backgroundColor: colors.border,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    profileCard: {
+      backgroundColor: colors.surface,
+      borderRadius: RADIUS.xl,
+      padding: SPACING.lg,
+      alignItems: 'center',
+      marginBottom: SPACING.xl,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    avatarContainer: {
+      marginBottom: 12,
+    },
+    avatar: {
+      width: 94,
+      height: 94,
+      borderRadius: 47,
+      backgroundColor: colors.primary,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    avatarText: {
+      color: '#FFFFFF',
+      fontSize: 32,
+      fontWeight: '800',
+    },
+    cameraButton: {
+      position: 'absolute',
+      right: 0,
+      bottom: 0,
+      backgroundColor: colors.accent,
+      width: 31,
+      height: 31,
+      borderRadius: 16,
+      borderWidth: 3,
+      borderColor: colors.surface,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    name: {
+      fontSize: 21,
+      fontWeight: '800',
+      color: colors.text,
+    },
+    email: {
+      color: colors.textSecondary,
+      fontSize: 13,
+      marginTop: 5,
+    },
+    editButton: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      backgroundColor: colors.primary,
+      paddingHorizontal: 20,
+      paddingVertical: 11,
+      borderRadius: RADIUS.full,
+      marginTop: 17,
+    },
+    editButtonText: {
+      color: '#FFFFFF',
+      fontWeight: '700',
+      fontSize: 13,
+    },
+    sectionTitle: {
+      fontSize: 17,
+      fontWeight: '800',
+      color: colors.primaryDark,
+      marginBottom: 11,
+    },
+    statsRow: {
+      flexDirection: 'row',
+      gap: 12,
+      marginBottom: SPACING.xl,
+    },
+    statCard: {
+      flex: 1,
+      backgroundColor: colors.surface,
+      borderRadius: RADIUS.lg,
+      padding: 15,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    statIcon: {
+      width: 39,
+      height: 39,
+      borderRadius: 12,
+      backgroundColor: colors.border,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginBottom: 12,
+    },
+    completedIcon: {
+      backgroundColor: colors.border,
+    },
+    statNumber: {
+      fontSize: 27,
+      fontWeight: '800',
+      color: colors.primaryDark,
+    },
+    statLabel: {
+      color: colors.textSecondary,
+      fontSize: 12,
+      marginTop: 3,
+    },
+    infoCard: {
+      backgroundColor: colors.surface,
+      borderRadius: RADIUS.lg,
+      paddingHorizontal: 15,
+      marginBottom: SPACING.xl,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    separator: {
+      height: 1,
+      backgroundColor: colors.border,
+    },
+    themeSubtitle: {
+      color: colors.textSecondary,
+      fontSize: 13,
+      marginTop: -5,
+      marginBottom: 12,
+    },
+    themeOption: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      paddingVertical: 14,
+    },
+    selectedThemeOption: {
+      opacity: 1,
+    },
+    themeIcon: {
+      width: 42,
+      height: 42,
+      borderRadius: 13,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    themeTextContainer: {
+      flex: 1,
+    },
+    themeLabel: {
+      color: colors.text,
+      fontSize: 14,
+      fontWeight: '700',
+    },
+    themeDescription: {
+      color: colors.textSecondary,
+      fontSize: 11,
+      marginTop: 3,
+    },
+    logoutButton: {
+      height: 53,
+      borderRadius: RADIUS.lg,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.surface,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 9,
+      marginTop: 2,
+    },
+    logoutText: {
+      color: colors.danger,
+      fontSize: 15,
+      fontWeight: '800',
+    },
+    footer: {
+      color: colors.textSecondary,
+      fontSize: 11,
+      textAlign: 'center',
+      marginTop: 23,
+    },
+    modalBackdrop: {
+      flex: 1,
+      backgroundColor: 'rgba(0,0,0,0.45)',
+      justifyContent: 'center',
+      padding: 22,
+    },
+    modalCard: {
+      backgroundColor: colors.surface,
+      borderRadius: RADIUS.xl,
+      padding: 22,
+    },
+    modalTitle: {
+      color: colors.primaryDark,
+      fontSize: 20,
+      fontWeight: '800',
+      marginBottom: 20,
+    },
+    inputLabel: {
+      color: colors.textSecondary,
+      fontSize: 13,
+      marginBottom: 7,
+    },
+    nameInput: {
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: RADIUS.md,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      color: colors.text,
+      fontSize: 15,
+    },
+    modalActions: {
+      flexDirection: 'row',
+      justifyContent: 'flex-end',
+      gap: 10,
+      marginTop: 22,
+    },
+    cancelButton: {
+      paddingHorizontal: 17,
+      paddingVertical: 12,
+      borderRadius: RADIUS.md,
+      backgroundColor: colors.border,
+    },
+    cancelText: {
+      color: colors.text,
+      fontWeight: '700',
+    },
+    saveButton: {
+      paddingHorizontal: 17,
+      paddingVertical: 12,
+      borderRadius: RADIUS.md,
+      backgroundColor: colors.primary,
+    },
+    saveText: {
+      color: '#FFFFFF',
+      fontWeight: '700',
+    },
+    savingOverlay: {
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
+      backgroundColor: 'rgba(0,0,0,0.25)',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    savingText: {
+      marginTop: 10,
+      color: colors.primary,
+      fontWeight: '700',
+    },
+  });
+}

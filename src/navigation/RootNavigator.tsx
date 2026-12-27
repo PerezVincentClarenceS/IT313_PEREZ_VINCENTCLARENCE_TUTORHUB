@@ -11,7 +11,7 @@ import AuthScreen from '../screens/AuthScreen';
 import SessionDetailsScreen from '../screens/SessionDetailsScreen';
 import BookSessionScreen from '../screens/BookSessionScreen';
 import { useAuth } from '../context/AuthContext';
-import { COLORS } from '../theme';
+import { useTheme } from '../context/ThemeContext';
 
 export type RootStackParamList = {
   MainTabs: undefined;
@@ -23,11 +23,12 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export default function RootNavigator() {
   const { session, isLoading } = useAuth();
+  const { colors, isThemeLoading } = useTheme();
 
-  if (isLoading) {
+  if (isLoading || isThemeLoading) {
     return (
-      <View style={styles.loading}>
-        <ActivityIndicator size="large" color={COLORS.primary} />
+      <View style={[styles.loading, { backgroundColor: colors.background }]}>
+        <ActivityIndicator size="large" color={colors.primary} />
       </View>
     );
   }
@@ -41,7 +42,7 @@ export default function RootNavigator() {
       <Stack.Navigator
         screenOptions={{
           headerShown: false,
-          contentStyle: { backgroundColor: COLORS.background },
+          contentStyle: { backgroundColor: colors.background },
         }}
       >
         <Stack.Screen name="MainTabs" component={AppTabs} />
@@ -55,7 +56,6 @@ export default function RootNavigator() {
 const styles = StyleSheet.create({
   loading: {
     flex: 1,
-    backgroundColor: COLORS.background,
     alignItems: 'center',
     justifyContent: 'center',
   },

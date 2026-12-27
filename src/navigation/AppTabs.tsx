@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import SessionsScreen from '../screens/SessionsScreen';
 import MyBookingsScreen from '../screens/MyBookingsScreen';
 import ProfileScreen from '../screens/ProfileScreen';
-import { COLORS } from '../theme';
+import { useTheme } from '../context/ThemeContext';
 
 export type AppTabParamList = {
   Sessions: undefined;
@@ -15,15 +15,17 @@ export type AppTabParamList = {
 const Tab = createBottomTabNavigator<AppTabParamList>();
 
 export default function AppTabs() {
+  const { colors } = useTheme();
+
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
         headerShown: false,
-        tabBarActiveTintColor: COLORS.primary,
-        tabBarInactiveTintColor: COLORS.textSecondary,
+        tabBarActiveTintColor: colors.primary,
+        tabBarInactiveTintColor: colors.textSecondary,
         tabBarStyle: {
-          backgroundColor: COLORS.surface,
-          borderTopColor: COLORS.border,
+          backgroundColor: colors.surface,
+          borderTopColor: colors.border,
           height: 64,
           paddingTop: 7,
           paddingBottom: 8,
@@ -44,11 +46,7 @@ export default function AppTabs() {
           }
 
           return (
-            <Ionicons
-              name={iconName}
-              size={size}
-              color={color}
-            />
+            <Ionicons name={iconName} size={size} color={color} />
           );
         },
       })}
