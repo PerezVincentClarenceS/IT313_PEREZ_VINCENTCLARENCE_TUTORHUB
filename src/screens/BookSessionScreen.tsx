@@ -1,3 +1,4 @@
+
 import { useState } from 'react';
 import {
   ActivityIndicator,
@@ -26,35 +27,42 @@ export default function BookSessionScreen() {
   const navigation = useNavigation<
     NativeStackNavigationProp<RootStackParamList, 'BookSession'>
   >();
+
   const { session: authSession } = useAuth();
 
   const session = sessions.find(
     (item) => item.id === route.params.sessionId,
   );
 
-  const [studentId, setStudentId] = useState('');
+  const studentId = String(
+    authSession?.user?.user_metadata?.student_id ?? '',
+  ).trim();
+
   const [topic, setTopic] = useState('');
-  const [studentIdError, setStudentIdError] = useState('');
   const [topicError, setTopicError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const handleBooking = async () => {
-    const validStudentId = /^\d{10}$/.test(studentId);
+    if (!authSession?.user?.id) {
+      Alert.alert('Sign in required', 'Please sign in before booking.');
+      return;
+    }
+
+    if (!/^\d{10}$/.test(studentId)) {
+      Alert.alert(
+        'Student ID not found',
+        'Your account does not have a valid Student ID. Please contact the administrator to update your account.',
+      );
+      return;
+    }
+
     const validTopic = topic.trim().length >= 5;
 
-    setStudentIdError(
-      validStudentId ? '' : 'Student ID must contain exactly 10 digits.',
-    );
     setTopicError(
       validTopic ? '' : 'Topic must contain at least 5 characters.',
     );
 
-    if (!validStudentId || !validTopic) return;
-
-    if (!authSession?.user?.id) {
-      Alert.alert('Sign in required', 'Please sign in before booking a session.');
-      return;
-    }
+    if (!validTopic) return;
 
     setSubmitting(true);
 
@@ -63,7 +71,7 @@ export default function BookSessionScreen() {
         userId: authSession.user.id,
         sessionId: route.params.sessionId,
         studentId,
-        topic,
+        topic: topic.trim(),
       });
 
       Alert.alert(
@@ -117,28 +125,21 @@ export default function BookSessionScreen() {
             <Text style={styles.sessionLabel}>YOUR SELECTED SESSION</Text>
             <Text style={styles.sessionSubject}>{session.subject}</Text>
             <Text style={styles.sessionInfo}>
-              {session.day} · {session.start_time} - {session.end_time}
+              {session.day} â€¢ {session.start_time} - {session.end_time}
             </Text>
             <Text style={styles.sessionInfo}>{session.room}</Text>
             <Text style={styles.sessionInfo}>Tutor: {session.tutor}</Text>
           </View>
 
-          <Text style={styles.label}>Student ID</Text>
-          <TextInput
-            style={[styles.input, studentIdError ? styles.inputError : null]}
-            placeholder="Enter your 10-digit student ID"
-            placeholderTextColor={COLORS.textSecondary}
-            value={studentId}
-            onChangeText={(value) => {
-              setStudentId(value.replace(/\D/g, '').slice(0, 10));
-              setStudentIdError('');
-            }}
-            keyboardType="number-pad"
-            maxLength={10}
-          />
-          {studentIdError ? (
-            <Text style={styles.errorText}>{studentIdError}</Text>
-          ) : null}
+          <Text style={styles.label}>Registered Student ID</Text>
+          <View style={styles.studentIdBox}>
+            <Text style={styles.studentIdText}>
+              {studentId || 'No Student ID found'}
+            </Text>
+            <Text style={styles.verifiedText}>
+              From your registered account
+            </Text>
+          </View>
 
           <Text style={styles.label}>What topic do you want to learn?</Text>
           <TextInput
@@ -157,6 +158,7 @@ export default function BookSessionScreen() {
             multiline
             textAlignVertical="top"
           />
+
           {topicError ? (
             <Text style={styles.errorText}>{topicError}</Text>
           ) : null}
@@ -237,6 +239,23 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     marginBottom: 9,
     marginTop: 14,
+  },
+  studentIdBox: {
+    backgroundColor: '#E4F1EE',
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.md,
+    padding: 14,
+  },
+  studentIdText: {
+    color: COLORS.primaryDark,
+    fontSize: 16,
+    fontWeight: '800',
+  },
+  verifiedText: {
+    color: COLORS.textSecondary,
+    fontSize: 11,
+    marginTop: 5,
   },
   input: {
     backgroundColor: COLORS.surface,

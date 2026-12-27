@@ -1,3 +1,4 @@
+
 import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
@@ -11,10 +12,16 @@ import {
   View,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
+import * as Location from 'expo-location';
+import * as Notifications from 'expo-notifications';
 
 import { COLORS, RADIUS, SPACING } from '../theme';
 import { useAuth } from '../context/AuthContext';
-import { cancelBooking, getMyBookings } from '../services/bookingsApi';
+import {
+  cancelBooking,
+  checkInBooking,
+  getMyBookings,
+} from '../services/bookingsApi';
 import { sessions } from '../data/sessions';
 
 type BookingStatus = 'All' | 'Pending' | 'Confirmed' | 'Completed';
@@ -37,6 +44,76 @@ const FILTERS: BookingStatus[] = [
   'Completed',
 ];
 
+const DAY_NUMBERS: Record<string, number> = {
+  Sun: 0,
+  Mon: 1,
+  Tue: 2,
+  Wed: 3,
+  Thu: 4,
+  Fri: 5,
+  Sat: 6,
+};
+
+function getDistanceMeters(
+  lat1: number,
+  lng1: number,
+  lat2: number,
+  lng2: number,
+) {
+  const earthRadius = 6371000;
+  const toRadians = (value: number) => (value * Math.PI) / 180;
+
+  const latitudeDifference = toRadians(lat2 - lat1);
+  const longitudeDifference = toRadians(lng2 - lng1);
+
+  const a =
+    Math.sin(latitudeDifference / 2) ** 2 +
+    Math.cos(toRadians(lat1)) *
+      Math.cos(toRadians(lat2)) *
+      Math.sin(longitudeDifference / 2) ** 2;
+
+  return earthRadius * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function getReminderDate(day: string, startTime: string) {
+  const targetDay = DAY_NUMBERS[day];
+
+  if (targetDay === undefined) {
+    throw new Error('Invalid session day.');
+  }
+
+  const [hours, minutes] = startTime.split(':').map(Number);
+
+  if (
+    !Number.isInteger(hours) ||
+    !Number.isInteger(minutes) ||
+    hours < 0 ||
+    hours > 23 ||
+    minutes < 0 ||
+    minutes > 59
+  ) {
+    throw new Error('Invalid session time.');
+  }
+
+  const now = new Date();
+  const reminder = new Date(now);
+
+  let daysUntil = (targetDay - now.getDay() + 7) % 7;
+
+  reminder.setDate(now.getDate() + daysUntil);
+  reminder.setHours(hours, minutes, 0, 0);
+  reminder.setMinutes(reminder.getMinutes() - 30);
+
+  if (reminder.getTime() <= now.getTime()) {
+    daysUntil += 7;
+    reminder.setDate(now.getDate() + daysUntil);
+    reminder.setHours(hours, minutes, 0, 0);
+    reminder.setMinutes(reminder.getMinutes() - 30);
+  }
+
+  return reminder;
+}
+
 export default function MyBookingsScreen() {
   const { session } = useAuth();
   const userId = session?.user.id;
@@ -47,6 +124,9 @@ export default function MyBookingsScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
   const [cancellingId, setCancellingId] = useState<number | null>(null);
+  const [checkingInId, setCheckingInId] = useState<number | null>(null);
+  const [remindingId, setRemindingId] = useState<number | null>(null);
+  const [remindedIds, setRemindedIds] = useState<number[]>([]);
 
   const loadBookings = useCallback(async (refresh = false) => {
     if (!userId) {
@@ -80,9 +160,134 @@ export default function MyBookingsScreen() {
     }, [loadBookings]),
   );
 
-  const visibleBookings = bookings.filter((booking) =>
-    filter === 'All' || booking.status === filter,
+  const visibleBookings = bookings.filter(
+    (booking) => filter === 'All' || booking.status === filter,
   );
+
+  const handleCheckIn = async (booking: BookingItem) => {
+    if (!userId) return;
+
+    const sessionInfo = sessions.find(
+      (item) => item.id === booking.session_id,
+    );
+
+    if (!sessionInfo) {
+      Alert.alert('Check In failed', 'Session details are unavailable.');
+      return;
+    }
+
+    setCheckingInId(booking.id);
+
+    try {
+      const permission = await Location.requestForegroundPermissionsAsync();
+
+      if (permission.status !== 'granted') {
+        Alert.alert(
+          'Location permission required',
+          'Please allow location access to check in.',
+        );
+        return;
+      }
+
+      const position = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.High,
+      });
+
+      const distance = getDistanceMeters(
+        position.coords.latitude,
+        position.coords.longitude,
+        sessionInfo.lat,
+        sessionInfo.lng,
+      );
+
+      if (distance > 200) {
+        Alert.alert(
+          'You are too far away',
+          `You are approximately ${Math.round(distance)} meters from the session location. You must be within 200 meters to check in.`,
+        );
+        return;
+      }
+
+      await checkInBooking(booking.id, userId);
+
+      setBookings((current) =>
+        current.map((item) =>
+          item.id === booking.id
+            ? { ...item, checked_in: true }
+            : item,
+        ),
+      );
+
+      Alert.alert('Check In successful', 'Your attendance has been recorded.');
+    } catch (err) {
+      Alert.alert(
+        'Check In failed',
+        err instanceof Error ? err.message : 'Please try again.',
+      );
+    } finally {
+      setCheckingInId(null);
+    }
+  };
+
+  const handleReminder = async (booking: BookingItem) => {
+    const sessionInfo = sessions.find(
+      (item) => item.id === booking.session_id,
+    );
+
+    if (!sessionInfo) {
+      Alert.alert('Reminder failed', 'Session details are unavailable.');
+      return;
+    }
+
+    setRemindingId(booking.id);
+
+    try {
+      const permission = await Notifications.requestPermissionsAsync();
+
+      if (!permission.granted) {
+        Alert.alert(
+          'Notification permission required',
+          'Please allow notifications to receive your session reminder.',
+        );
+        return;
+      }
+
+      const reminderDate = getReminderDate(
+        sessionInfo.day,
+        sessionInfo.start_time,
+      );
+
+      await Notifications.scheduleNotificationAsync({
+        content: {
+          title: 'Tutoring session reminder',
+          body: `${sessionInfo.subject} with ${sessionInfo.tutor} starts in 30 minutes.`,
+          sound: true,
+        },
+        trigger: {
+          type: Notifications.SchedulableTriggerInputTypes.DATE,
+          date: reminderDate,
+        },
+      });
+
+      setRemindedIds((current) =>
+        current.includes(booking.id)
+          ? current
+          : [...current, booking.id],
+      );
+
+      Alert.alert(
+        'Reminder set',
+        `You will receive a notification 30 minutes before ${sessionInfo.subject}.`,
+      );
+    } catch (err) {
+      Alert.alert(
+        'Reminder failed',
+        err instanceof Error ? err.message : 'Please try again.',
+      );
+    } finally {
+      setRemindingId(null);
+    }
+  };
 
   const handleCancel = (booking: BookingItem) => {
     Alert.alert(
@@ -100,10 +305,15 @@ export default function MyBookingsScreen() {
 
             try {
               await cancelBooking(booking.id, userId);
+
               setBookings((current) =>
                 current.filter((item) => item.id !== booking.id),
               );
-              Alert.alert('Booking cancelled', 'Your booking has been cancelled.');
+
+              Alert.alert(
+                'Booking cancelled',
+                'Your booking has been cancelled.',
+              );
             } catch (err) {
               Alert.alert(
                 'Cancellation failed',
@@ -122,8 +332,12 @@ export default function MyBookingsScreen() {
     const sessionInfo = sessions.find(
       (sessionItem) => sessionItem.id === item.session_id,
     );
-    const canCancel =
+
+    const canManage =
       item.status === 'Pending' || item.status === 'Confirmed';
+
+    const canCheckIn = canManage && !item.checked_in;
+    const reminderSet = remindedIds.includes(item.id);
 
     return (
       <View style={styles.bookingCard}>
@@ -133,15 +347,22 @@ export default function MyBookingsScreen() {
               {sessionInfo?.subject ?? 'Tutoring Session'}
             </Text>
             <Text style={styles.tutor}>
-              {sessionInfo ? `Tutor: ${sessionInfo.tutor}` : 'Session details unavailable'}
+              {sessionInfo
+                ? `Tutor: ${sessionInfo.tutor}`
+                : 'Session details unavailable'}
             </Text>
           </View>
-          <View style={[
-            styles.statusBadge,
-            item.status === 'Completed' ? styles.completedBadge :
-            item.status === 'Confirmed' ? styles.confirmedBadge :
-            styles.pendingBadge,
-          ]}>
+
+          <View
+            style={[
+              styles.statusBadge,
+              item.status === 'Completed'
+                ? styles.completedBadge
+                : item.status === 'Confirmed'
+                  ? styles.confirmedBadge
+                  : styles.pendingBadge,
+            ]}
+          >
             <Text style={styles.statusText}>{item.status}</Text>
           </View>
         </View>
@@ -149,22 +370,61 @@ export default function MyBookingsScreen() {
         {sessionInfo ? (
           <>
             <Text style={styles.detail}>
-              {sessionInfo.day} � {sessionInfo.start_time} - {sessionInfo.end_time}
+              {sessionInfo.day} • {sessionInfo.start_time} - {sessionInfo.end_time}
             </Text>
             <Text style={styles.detail}>{sessionInfo.room}</Text>
           </>
         ) : null}
 
         <View style={styles.separator} />
+
         <Text style={styles.topicLabel}>Learning topic</Text>
         <Text style={styles.topic}>{item.topic}</Text>
         <Text style={styles.studentId}>Student ID: {item.student_id}</Text>
 
         {item.checked_in ? (
-          <Text style={styles.checkedIn}>? Checked in</Text>
+          <Text style={styles.checkedIn}>✓ Checked In</Text>
         ) : null}
 
-        {canCancel ? (
+        {canCheckIn ? (
+          <Pressable
+            style={({ pressed }) => [
+              styles.checkInButton,
+              pressed && styles.pressed,
+              checkingInId === item.id && styles.disabled,
+            ]}
+            disabled={checkingInId === item.id}
+            onPress={() => void handleCheckIn(item)}
+          >
+            {checkingInId === item.id ? (
+              <ActivityIndicator color={COLORS.surface} />
+            ) : (
+              <Text style={styles.actionButtonText}>Check In</Text>
+            )}
+          </Pressable>
+        ) : null}
+
+        {canManage ? (
+          <Pressable
+            style={({ pressed }) => [
+              styles.reminderButton,
+              pressed && styles.pressed,
+              remindingId === item.id && styles.disabled,
+            ]}
+            disabled={remindingId === item.id || reminderSet}
+            onPress={() => void handleReminder(item)}
+          >
+            {remindingId === item.id ? (
+              <ActivityIndicator color={COLORS.primary} />
+            ) : (
+              <Text style={styles.reminderText}>
+                {reminderSet ? '✓ Reminder Set' : 'Remind Me'}
+              </Text>
+            )}
+          </Pressable>
+        ) : null}
+
+        {canManage ? (
           <Pressable
             style={({ pressed }) => [
               styles.cancelButton,
@@ -204,10 +464,12 @@ export default function MyBookingsScreen() {
               filter === item && styles.activeFilter,
             ]}
           >
-            <Text style={[
-              styles.filterText,
-              filter === item && styles.activeFilterText,
-            ]}>
+            <Text
+              style={[
+                styles.filterText,
+                filter === item && styles.activeFilterText,
+              ]}
+            >
               {item}
             </Text>
           </Pressable>
@@ -223,7 +485,10 @@ export default function MyBookingsScreen() {
         <View style={styles.center}>
           <Text style={styles.emptyTitle}>Unable to load bookings</Text>
           <Text style={styles.emptySubtitle}>{error}</Text>
-          <Pressable style={styles.retryButton} onPress={() => void loadBookings()}>
+          <Pressable
+            style={styles.retryButton}
+            onPress={() => void loadBookings()}
+          >
             <Text style={styles.retryText}>Try Again</Text>
           </Pressable>
         </View>
@@ -370,13 +635,38 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     marginTop: 10,
   },
+  checkInButton: {
+    backgroundColor: COLORS.primary,
+    borderRadius: RADIUS.md,
+    padding: 12,
+    alignItems: 'center',
+    marginTop: SPACING.md,
+  },
+  reminderButton: {
+    borderWidth: 1,
+    borderColor: COLORS.primary,
+    borderRadius: RADIUS.md,
+    padding: 12,
+    alignItems: 'center',
+    marginTop: SPACING.sm,
+  },
+  reminderText: {
+    color: COLORS.primary,
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  actionButtonText: {
+    color: COLORS.surface,
+    fontSize: 12,
+    fontWeight: '800',
+  },
   cancelButton: {
     borderWidth: 1,
     borderColor: COLORS.danger,
     borderRadius: RADIUS.md,
     padding: 11,
     alignItems: 'center',
-    marginTop: SPACING.md,
+    marginTop: SPACING.sm,
   },
   cancelText: {
     color: COLORS.danger,

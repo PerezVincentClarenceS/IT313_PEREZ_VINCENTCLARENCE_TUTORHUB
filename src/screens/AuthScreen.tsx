@@ -1,46 +1,52 @@
+
 import { useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
   KeyboardAvoidingView,
   Platform,
-  Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
+  TouchableOpacity,
   View,
 } from 'react-native';
-import { COLORS, RADIUS, SPACING } from '../theme';
 import { useAuth } from '../context/AuthContext';
+import { COLORS, SPACING, RADIUS } from '../theme';
 
 export default function AuthScreen() {
   const { signIn, signUp } = useAuth();
 
   const [isRegistering, setIsRegistering] = useState(false);
   const [fullName, setFullName] = useState('');
+  const [studentId, setStudentId] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(false);
 
   const handleSubmit = async () => {
-    const cleanEmail = email.trim();
+    const cleanEmail = email.trim().toLowerCase();
 
-    if (!cleanEmail || !cleanEmail.includes('@')) {
-      Alert.alert('Invalid email', 'Please enter a valid email address.');
-      return;
-    }
-
-    if (password.length < 6) {
-      Alert.alert('Invalid password', 'Password must contain at least 6 characters.');
+    if (!cleanEmail || !password) {
+      Alert.alert('Missing information', 'Please enter your email and password.');
       return;
     }
 
     if (isRegistering) {
-      if (fullName.trim().length < 2) {
-        Alert.alert('Name required', 'Please enter your full name.');
+      if (!fullName.trim()) {
+        Alert.alert('Missing name', 'Please enter your full name.');
+        return;
+      }
+
+      if (!/^\d{10}$/.test(studentId.trim())) {
+        Alert.alert('Invalid Student ID', 'Student ID must contain exactly 10 digits.');
+        return;
+      }
+
+      if (password.length < 6) {
+        Alert.alert('Weak password', 'Password must contain at least 6 characters.');
         return;
       }
 
@@ -50,25 +56,32 @@ export default function AuthScreen() {
       }
     }
 
-    setBusy(true);
+    setLoading(true);
 
     try {
       if (isRegistering) {
-        const result = await signUp(cleanEmail, password, fullName);
+        const result = await signUp(
+          cleanEmail,
+          password,
+          fullName.trim(),
+          studentId.trim(),
+        );
 
         if (result.error) {
           Alert.alert('Registration failed', result.error);
-        } else if (result.needsEmailConfirmation) {
-          Alert.alert(
-            'Check your email',
-            'Your account was created. Please verify your email before logging in.',
-          );
-          setIsRegistering(false);
-          setPassword('');
-          setConfirmPassword('');
-        } else {
-          Alert.alert('Account created', 'Your account is ready.');
+          return;
         }
+
+        Alert.alert(
+          'Registration successful',
+          result.needsEmailConfirmation
+            ? 'Please check your email and confirm your account before logging in.'
+            : 'Your account has been created successfully.',
+        );
+
+        setIsRegistering(false);
+        setPassword('');
+        setConfirmPassword('');
       } else {
         const result = await signIn(cleanEmail, password);
 
@@ -76,40 +89,43 @@ export default function AuthScreen() {
           Alert.alert('Login failed', result.error);
         }
       }
-    } catch {
-      Alert.alert('Error', 'Something went wrong. Please try again.');
+    } catch (error) {
+      Alert.alert(
+        'Something went wrong',
+        error instanceof Error ? error.message : 'Please try again.',
+      );
     } finally {
-      setBusy(false);
+      setLoading(false);
     }
   };
 
   return (
-    <SafeAreaView style={styles.container}>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    <KeyboardAvoidingView
+      style={styles.container}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
       >
-        <ScrollView
-          contentContainerStyle={styles.content}
-          keyboardShouldPersistTaps="handled"
-        >
-          <View style={styles.logo}>
-            <Text style={styles.logoText}>T</Text>
-          </View>
+        <View style={styles.header}>
+          <Text style={styles.logo}>TutorHub</Text>
+          <Text style={styles.subtitle}>Learn together. Grow together.</Text>
+        </View>
 
-          <Text style={styles.brand}>TutorHub</Text>
-          <Text style={styles.heading}>
-            {isRegistering ? 'Create your account' : 'Welcome back'}
+        <View style={styles.card}>
+          <Text style={styles.title}>
+            {isRegistering ? 'Create Account' : 'Welcome Back'}
           </Text>
-          <Text style={styles.subtitle}>
+          <Text style={styles.description}>
             {isRegistering
-              ? 'Join your campus peer tutoring community.'
-              : 'Sign in to find sessions and manage your bookings.'}
+              ? 'Register as a student to start booking tutoring sessions.'
+              : 'Sign in to continue to your tutoring sessions.'}
           </Text>
 
           {isRegistering && (
             <>
-              <Text style={styles.label}>Full name</Text>
+              <Text style={styles.label}>Full Name</Text>
               <TextInput
                 style={styles.input}
                 placeholder="Enter your full name"
@@ -118,13 +134,29 @@ export default function AuthScreen() {
                 onChangeText={setFullName}
                 autoCapitalize="words"
               />
+
+              <Text style={styles.label}>Student ID</Text>
+              <TextInput
+                style={styles.input}
+                placeholder="Enter your 10-digit Student ID"
+                placeholderTextColor={COLORS.textSecondary}
+                value={studentId}
+                onChangeText={(value) =>
+                  setStudentId(value.replace(/\D/g, '').slice(0, 10))
+                }
+                keyboardType="number-pad"
+                maxLength={10}
+              />
+              <Text style={styles.helper}>
+                Your Student ID will automatically be used when booking sessions.
+              </Text>
             </>
           )}
 
-          <Text style={styles.label}>Email address</Text>
+          <Text style={styles.label}>Email Address</Text>
           <TextInput
             style={styles.input}
-            placeholder="you@example.com"
+            placeholder="Enter your email"
             placeholderTextColor={COLORS.textSecondary}
             value={email}
             onChangeText={setEmail}
@@ -136,7 +168,7 @@ export default function AuthScreen() {
           <Text style={styles.label}>Password</Text>
           <TextInput
             style={styles.input}
-            placeholder="At least 6 characters"
+            placeholder="Enter your password"
             placeholderTextColor={COLORS.textSecondary}
             value={password}
             onChangeText={setPassword}
@@ -146,10 +178,10 @@ export default function AuthScreen() {
 
           {isRegistering && (
             <>
-              <Text style={styles.label}>Confirm password</Text>
+              <Text style={styles.label}>Confirm Password</Text>
               <TextInput
                 style={styles.input}
-                placeholder="Enter your password again"
+                placeholder="Confirm your password"
                 placeholderTextColor={COLORS.textSecondary}
                 value={confirmPassword}
                 onChangeText={setConfirmPassword}
@@ -159,120 +191,126 @@ export default function AuthScreen() {
             </>
           )}
 
-          <Pressable
-            style={({ pressed }) => [
-              styles.button,
-              (pressed || busy) && styles.buttonPressed,
-            ]}
+          <TouchableOpacity
+            style={[styles.submitButton, loading && styles.disabledButton]}
             onPress={handleSubmit}
-            disabled={busy}
+            disabled={loading}
           >
-            {busy ? (
+            {loading ? (
               <ActivityIndicator color="#FFFFFF" />
             ) : (
-              <Text style={styles.buttonText}>
+              <Text style={styles.submitText}>
                 {isRegistering ? 'Create Account' : 'Sign In'}
               </Text>
             )}
-          </Pressable>
+          </TouchableOpacity>
 
-          <View style={styles.switchRow}>
+          <TouchableOpacity
+            style={styles.switchButton}
+            onPress={() => {
+              setIsRegistering(!isRegistering);
+              setPassword('');
+              setConfirmPassword('');
+            }}
+            disabled={loading}
+          >
             <Text style={styles.switchText}>
-              {isRegistering ? 'Already have an account?' : "Don't have an account?"}
+              {isRegistering
+                ? 'Already have an account? Sign In'
+                : "Don't have an account? Register"}
             </Text>
-            <Pressable
-              onPress={() => {
-                setIsRegistering(!isRegistering);
-                setPassword('');
-                setConfirmPassword('');
-              }}
-            >
-              <Text style={styles.switchLink}>
-                {isRegistering ? ' Sign In' : ' Register'}
-              </Text>
-            </Pressable>
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  container: { flex: 1, backgroundColor: COLORS.background },
+  container: {
+    flex: 1,
+    backgroundColor: COLORS.background,
+  },
   content: {
     flexGrow: 1,
     justifyContent: 'center',
     padding: SPACING.lg,
-    paddingBottom: SPACING.xxl,
+  },
+  header: {
+    alignItems: 'center',
+    marginBottom: SPACING.xl,
   },
   logo: {
-    width: 64,
-    height: 64,
-    borderRadius: 20,
-    backgroundColor: COLORS.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-    alignSelf: 'center',
-    marginBottom: SPACING.md,
-  },
-  logoText: { color: '#FFFFFF', fontSize: 32, fontWeight: '900' },
-  brand: {
     color: COLORS.primary,
-    fontSize: 16,
+    fontSize: 36,
     fontWeight: '800',
-    textAlign: 'center',
-  },
-  heading: {
-    color: COLORS.primaryDark,
-    fontSize: 27,
-    fontWeight: '900',
-    textAlign: 'center',
-    marginTop: SPACING.lg,
   },
   subtitle: {
     color: COLORS.textSecondary,
-    fontSize: 13,
-    lineHeight: 20,
-    textAlign: 'center',
+    fontSize: 14,
+    marginTop: SPACING.xs,
+  },
+  card: {
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.xl,
+    padding: SPACING.lg,
+  },
+  title: {
+    color: COLORS.text,
+    fontSize: 26,
+    fontWeight: '800',
+  },
+  description: {
+    color: COLORS.textSecondary,
+    fontSize: 14,
+    lineHeight: 21,
     marginTop: SPACING.sm,
     marginBottom: SPACING.lg,
   },
   label: {
     color: COLORS.text,
-    fontSize: 13,
-    fontWeight: '700',
-    marginTop: SPACING.md,
-    marginBottom: SPACING.sm,
+    fontWeight: '600',
+    fontSize: 14,
+    marginBottom: SPACING.xs,
+    marginTop: SPACING.sm,
   },
   input: {
-    backgroundColor: COLORS.surface,
+    backgroundColor: COLORS.background,
     borderColor: COLORS.border,
     borderWidth: 1,
     borderRadius: RADIUS.md,
     paddingHorizontal: SPACING.md,
     paddingVertical: 14,
     color: COLORS.text,
-    fontSize: 14,
+    fontSize: 15,
   },
-  button: {
+  helper: {
+    color: COLORS.textSecondary,
+    fontSize: 12,
+    marginTop: SPACING.xs,
+  },
+  submitButton: {
     backgroundColor: COLORS.primary,
     borderRadius: RADIUS.md,
-    alignItems: 'center',
-    justifyContent: 'center',
     padding: SPACING.md,
-    marginTop: SPACING.xl,
-    minHeight: 52,
-  },
-  buttonPressed: { opacity: 0.8 },
-  buttonText: { color: '#FFFFFF', fontSize: 15, fontWeight: '800' },
-  switchRow: {
-    flexDirection: 'row',
-    justifyContent: 'center',
     alignItems: 'center',
     marginTop: SPACING.lg,
   },
-  switchText: { color: COLORS.textSecondary, fontSize: 13 },
-  switchLink: { color: COLORS.primary, fontSize: 13, fontWeight: '800' },
+  disabledButton: {
+    opacity: 0.6,
+  },
+  submitText: {
+    color: '#FFFFFF',
+    fontWeight: '700',
+    fontSize: 16,
+  },
+  switchButton: {
+    alignItems: 'center',
+    marginTop: SPACING.lg,
+  },
+  switchText: {
+    color: COLORS.primary,
+    fontWeight: '600',
+    fontSize: 14,
+  },
 });

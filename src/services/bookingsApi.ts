@@ -1,3 +1,4 @@
+
 import { supabase } from '../config/supabase';
 
 export type CreateBookingInput = {
@@ -39,9 +40,7 @@ export async function getMyBookings(userId: string) {
     .neq('status', 'Cancelled')
     .order('created_at', { ascending: false });
 
-  if (error) {
-    throw new Error(error.message);
-  }
+  if (error) throw new Error(error.message);
 
   return data ?? [];
 }
@@ -56,12 +55,30 @@ export async function cancelBooking(bookingId: number, userId: string) {
     .select()
     .maybeSingle();
 
-  if (error) {
-    throw new Error(error.message);
-  }
+  if (error) throw new Error(error.message);
 
   if (!data) {
     throw new Error('This booking can no longer be cancelled.');
+  }
+
+  return data;
+}
+
+export async function checkInBooking(bookingId: number, userId: string) {
+  const { data, error } = await supabase
+    .from('bookings')
+    .update({ checked_in: true })
+    .eq('id', bookingId)
+    .eq('user_id', userId)
+    .in('status', ['Pending', 'Confirmed'])
+    .eq('checked_in', false)
+    .select()
+    .maybeSingle();
+
+  if (error) throw new Error(error.message);
+
+  if (!data) {
+    throw new Error('This booking cannot be checked in.');
   }
 
   return data;
