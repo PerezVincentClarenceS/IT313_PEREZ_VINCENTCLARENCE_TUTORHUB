@@ -44,16 +44,6 @@ const FILTERS: BookingStatus[] = [
   'Completed',
 ];
 
-const DAY_NUMBERS: Record<string, number> = {
-  Sun: 0,
-  Mon: 1,
-  Tue: 2,
-  Wed: 3,
-  Thu: 4,
-  Fri: 5,
-  Sat: 6,
-};
-
 function getDistanceMeters(
   lat1: number,
   lng1: number,
@@ -75,45 +65,6 @@ function getDistanceMeters(
   return earthRadius * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
-function getReminderDate(day: string, startTime: string) {
-  const targetDay = DAY_NUMBERS[day];
-
-  if (targetDay === undefined) {
-    throw new Error('Invalid session day.');
-  }
-
-  const [hours, minutes] = startTime.split(':').map(Number);
-
-  if (
-    !Number.isInteger(hours) ||
-    !Number.isInteger(minutes) ||
-    hours < 0 ||
-    hours > 23 ||
-    minutes < 0 ||
-    minutes > 59
-  ) {
-    throw new Error('Invalid session time.');
-  }
-
-  const now = new Date();
-  const reminder = new Date(now);
-
-  let daysUntil = (targetDay - now.getDay() + 7) % 7;
-
-  reminder.setDate(now.getDate() + daysUntil);
-  reminder.setHours(hours, minutes, 0, 0);
-  reminder.setMinutes(reminder.getMinutes() - 30);
-
-  if (reminder.getTime() <= now.getTime()) {
-    daysUntil += 7;
-    reminder.setDate(now.getDate() + daysUntil);
-    reminder.setHours(hours, minutes, 0, 0);
-    reminder.setMinutes(reminder.getMinutes() - 30);
-  }
-
-  return reminder;
-}
-
 export default function MyBookingsScreen() {
   const { session } = useAuth();
   const userId = session?.user.id;
@@ -126,7 +77,12 @@ export default function MyBookingsScreen() {
   const [cancellingId, setCancellingId] = useState<number | null>(null);
   const [checkingInId, setCheckingInId] = useState<number | null>(null);
   const [remindingId, setRemindingId] = useState<number | null>(null);
-  const [remindedIds, setRemindedIds] = useState<number[]>([]);
+  const [cancellingReminderId, setCancellingReminderId] =
+    useState<number | null>(null);
+
+  // Stores the notification ID for each booking.
+  const [reminderNotificationIds, setReminderNotificationIds] =
+    useState<Record<number, string>>({});
 
   const loadBookings = useCallback(async (refresh = false) => {
     if (!userId) {
@@ -252,32 +208,28 @@ export default function MyBookingsScreen() {
         return;
       }
 
-      const reminderDate = getReminderDate(
-        sessionInfo.day,
-        sessionInfo.start_time,
-      );
+      const notificationId =
+        await Notifications.scheduleNotificationAsync({
+          content: {
+            title: 'Tutoring session reminder',
+            body: `${sessionInfo.subject} with ${sessionInfo.tutor} is ready for your reminder test.`,
+            sound: true,
+            data: { bookingId: booking.id },
+          },
+          trigger: {
+            type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+            seconds: 5,
+          },
+        });
 
-      await Notifications.scheduleNotificationAsync({
-        content: {
-          title: 'Tutoring session reminder',
-          body: `${sessionInfo.subject} with ${sessionInfo.tutor} starts in 30 minutes.`,
-          sound: true,
-        },
-        trigger: {
-          type: Notifications.SchedulableTriggerInputTypes.DATE,
-          date: reminderDate,
-        },
-      });
-
-      setRemindedIds((current) =>
-        current.includes(booking.id)
-          ? current
-          : [...current, booking.id],
-      );
+      setReminderNotificationIds((current) => ({
+        ...current,
+        [booking.id]: notificationId,
+      }));
 
       Alert.alert(
-        'Reminder set',
-        `You will receive a notification 30 minutes before ${sessionInfo.subject}.`,
+        'Reminder Set',
+        `Your notification for ${sessionInfo.subject} will arrive in 5 seconds. You can cancel it before it arrives.`,
       );
     } catch (err) {
       Alert.alert(
@@ -286,6 +238,36 @@ export default function MyBookingsScreen() {
       );
     } finally {
       setRemindingId(null);
+    }
+  };
+
+  const handleCancelReminder = async (booking: BookingItem) => {
+    const notificationId = reminderNotificationIds[booking.id];
+
+    if (!notificationId) return;
+
+    setCancellingReminderId(booking.id);
+
+    try {
+      await Notifications.cancelScheduledNotificationAsync(notificationId);
+
+      setReminderNotificationIds((current) => {
+        const updated = { ...current };
+        delete updated[booking.id];
+        return updated;
+      });
+
+      Alert.alert(
+        'Reminder Cancelled',
+        'Your scheduled notification has been cancelled.',
+      );
+    } catch (err) {
+      Alert.alert(
+        'Cancel Reminder failed',
+        err instanceof Error ? err.message : 'Please try again.',
+      );
+    } finally {
+      setCancellingReminderId(null);
     }
   };
 
@@ -305,6 +287,20 @@ export default function MyBookingsScreen() {
 
             try {
               await cancelBooking(booking.id, userId);
+
+              const notificationId = reminderNotificationIds[booking.id];
+
+              if (notificationId) {
+                await Notifications.cancelScheduledNotificationAsync(
+                  notificationId,
+                );
+
+                setReminderNotificationIds((current) => {
+                  const updated = { ...current };
+                  delete updated[booking.id];
+                  return updated;
+                });
+              }
 
               setBookings((current) =>
                 current.filter((item) => item.id !== booking.id),
@@ -337,7 +333,7 @@ export default function MyBookingsScreen() {
       item.status === 'Pending' || item.status === 'Confirmed';
 
     const canCheckIn = canManage && !item.checked_in;
-    const reminderSet = remindedIds.includes(item.id);
+    const reminderSet = Boolean(reminderNotificationIds[item.id]);
 
     return (
       <View style={styles.bookingCard}>
@@ -404,22 +400,38 @@ export default function MyBookingsScreen() {
           </Pressable>
         ) : null}
 
-        {canManage ? (
+        {canManage && !reminderSet ? (
           <Pressable
             style={({ pressed }) => [
               styles.reminderButton,
               pressed && styles.pressed,
               remindingId === item.id && styles.disabled,
             ]}
-            disabled={remindingId === item.id || reminderSet}
+            disabled={remindingId === item.id}
             onPress={() => void handleReminder(item)}
           >
             {remindingId === item.id ? (
               <ActivityIndicator color={COLORS.primary} />
             ) : (
-              <Text style={styles.reminderText}>
-                {reminderSet ? '✓ Reminder Set' : 'Remind Me'}
-              </Text>
+              <Text style={styles.reminderText}>Remind Me</Text>
+            )}
+          </Pressable>
+        ) : null}
+
+        {canManage && reminderSet ? (
+          <Pressable
+            style={({ pressed }) => [
+              styles.cancelReminderButton,
+              pressed && styles.pressed,
+              cancellingReminderId === item.id && styles.disabled,
+            ]}
+            disabled={cancellingReminderId === item.id}
+            onPress={() => void handleCancelReminder(item)}
+          >
+            {cancellingReminderId === item.id ? (
+              <ActivityIndicator color={COLORS.danger} />
+            ) : (
+              <Text style={styles.cancelReminderText}>Cancel Reminder</Text>
             )}
           </Pressable>
         ) : null}
@@ -652,6 +664,19 @@ const styles = StyleSheet.create({
   },
   reminderText: {
     color: COLORS.primary,
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  cancelReminderButton: {
+    borderWidth: 1,
+    borderColor: COLORS.danger,
+    borderRadius: RADIUS.md,
+    padding: 12,
+    alignItems: 'center',
+    marginTop: SPACING.sm,
+  },
+  cancelReminderText: {
+    color: COLORS.danger,
     fontSize: 12,
     fontWeight: '800',
   },
