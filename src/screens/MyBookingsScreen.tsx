@@ -16,6 +16,7 @@ import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
+import useBookingReminders from '../hooks/useBookingReminders';
 
 import { RADIUS, SPACING, type ThemeColors } from '../theme';
 import { useTheme } from '../context/ThemeContext';
@@ -96,8 +97,12 @@ export default function MyBookingsScreen() {
   const [cancellingReminderId, setCancellingReminderId] =
     useState<number | null>(null);
 
-  const [reminderNotificationIds, setReminderNotificationIds] =
-    useState<Record<number, string>>({});
+  const {
+    reminders,
+    isLoaded: remindersLoaded,
+    saveReminder,
+    cancelReminder,
+  } = useBookingReminders();
 
   const [selectionMode, setSelectionMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
@@ -417,10 +422,7 @@ export default function MyBookingsScreen() {
           },
         });
 
-      setReminderNotificationIds((current) => ({
-        ...current,
-        [booking.id]: notificationId,
-      }));
+      await saveReminder(booking.id, notificationId);
 
       Alert.alert(
         'Reminder Set',
@@ -437,20 +439,12 @@ export default function MyBookingsScreen() {
   };
 
   const handleCancelReminder = async (booking: BookingItem) => {
-    const notificationId = reminderNotificationIds[booking.id];
-
-    if (!notificationId) return;
+    if (!reminders[booking.id]) return;
 
     setCancellingReminderId(booking.id);
 
     try {
-      await Notifications.cancelScheduledNotificationAsync(notificationId);
-
-      setReminderNotificationIds((current) => {
-        const updated = { ...current };
-        delete updated[booking.id];
-        return updated;
-      });
+      await cancelReminder(booking.id);
 
       Alert.alert(
         'Reminder Cancelled',
@@ -483,18 +477,8 @@ export default function MyBookingsScreen() {
             try {
               await cancelBooking(booking.id, userId);
 
-              const notificationId = reminderNotificationIds[booking.id];
-
-              if (notificationId) {
-                await Notifications.cancelScheduledNotificationAsync(
-                  notificationId,
-                );
-
-                setReminderNotificationIds((current) => {
-                  const updated = { ...current };
-                  delete updated[booking.id];
-                  return updated;
-                });
+              if (reminders[booking.id]) {
+                await cancelReminder(booking.id);
               }
 
               setBookings((current) =>
@@ -534,7 +518,8 @@ export default function MyBookingsScreen() {
       item.status === 'Pending' || item.status === 'Confirmed';
 
     const canCheckIn = canManage && !item.checked_in;
-    const reminderSet = Boolean(reminderNotificationIds[item.id]);
+    const reminderSet =
+      remindersLoaded && Boolean(reminders[item.id]);
     const isCompleted = item.status === 'Completed';
     const isSelected = selectedIds.has(item.id);
 
