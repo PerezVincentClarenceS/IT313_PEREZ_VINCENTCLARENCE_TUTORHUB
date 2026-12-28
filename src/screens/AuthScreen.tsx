@@ -1,4 +1,3 @@
-
 import { useState } from 'react';
 import {
   ActivityIndicator,
@@ -29,35 +28,62 @@ export default function AuthScreen() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [loading, setLoading] = useState(false);
 
-  const handleSubmit = async () => {
-    const cleanEmail = email.trim().toLowerCase();
+  const [emailError, setEmailError] = useState('');
+  const [passwordError, setPasswordError] = useState('');
+  const [confirmPasswordError, setConfirmPasswordError] = useState('');
+  const [fullNameError, setFullNameError] = useState('');
+  const [studentIdError, setStudentIdError] = useState('');
 
-    if (!cleanEmail || !password) {
-      Alert.alert('Missing information', 'Please enter your email and password.');
-      return;
+  const clearErrors = () => {
+    setEmailError('');
+    setPasswordError('');
+    setConfirmPasswordError('');
+    setFullNameError('');
+    setStudentIdError('');
+  };
+
+  const handleSubmit = async () => {
+    clearErrors();
+
+    const cleanEmail = email.trim().toLowerCase();
+    let hasError = false;
+
+    if (!cleanEmail) {
+      setEmailError('Please enter your email address.');
+      hasError = true;
+    } else if (
+      !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail)
+    ) {
+      setEmailError('Please enter a valid email address.');
+      hasError = true;
+    }
+
+    if (!password) {
+      setPasswordError('Please enter your password.');
+      hasError = true;
+    } else if (isRegistering && password.length < 6) {
+      setPasswordError('Password must contain at least 6 characters.');
+      hasError = true;
     }
 
     if (isRegistering) {
       if (!fullName.trim()) {
-        Alert.alert('Missing name', 'Please enter your full name.');
-        return;
+        setFullNameError('Please enter your full name.');
+        hasError = true;
       }
 
       if (!/^\d{10}$/.test(studentId.trim())) {
-        Alert.alert('Invalid Student ID', 'Student ID must contain exactly 10 digits.');
-        return;
-      }
-
-      if (password.length < 6) {
-        Alert.alert('Weak password', 'Password must contain at least 6 characters.');
-        return;
+        setStudentIdError('Student ID must contain exactly 10 digits.');
+        hasError = true;
       }
 
       if (password !== confirmPassword) {
-        Alert.alert('Password mismatch', 'Your passwords do not match.');
-        return;
+        setConfirmPasswordError('Your passwords do not match.');
+        hasError = true;
       }
     }
+
+    if (hasError) return;
 
     setLoading(true);
 
@@ -85,18 +111,20 @@ export default function AuthScreen() {
         setIsRegistering(false);
         setPassword('');
         setConfirmPassword('');
+        clearErrors();
       } else {
         const result = await signIn(cleanEmail, password);
 
         if (result.error) {
-          Alert.alert('Login failed', result.error);
+          setPasswordError('Wrong email or password.');
         }
       }
-    } catch (error) {
-      Alert.alert(
-        'Something went wrong',
-        error instanceof Error ? error.message : 'Please try again.',
-      );
+    } catch {
+      if (isRegistering) {
+        Alert.alert('Registration failed', 'Please try again.');
+      } else {
+        setPasswordError('Unable to sign in. Please try again.');
+      }
     } finally {
       setLoading(false);
     }
@@ -131,26 +159,36 @@ export default function AuthScreen() {
             <>
               <Text style={styles.label}>Full Name</Text>
               <TextInput
-                style={styles.input}
+                style={[styles.input, fullNameError ? styles.inputError : null]}
                 placeholder="Enter your full name"
                 placeholderTextColor={colors.textSecondary}
                 value={fullName}
-                onChangeText={setFullName}
+                onChangeText={(value) => {
+                  setFullName(value);
+                  setFullNameError('');
+                }}
                 autoCapitalize="words"
               />
+              {fullNameError ? (
+                <Text style={styles.errorText}>{fullNameError}</Text>
+              ) : null}
 
               <Text style={styles.label}>Student ID</Text>
               <TextInput
-                style={styles.input}
+                style={[styles.input, studentIdError ? styles.inputError : null]}
                 placeholder="Enter your 10-digit Student ID"
                 placeholderTextColor={colors.textSecondary}
                 value={studentId}
-                onChangeText={(value) =>
-                  setStudentId(value.replace(/\D/g, '').slice(0, 10))
-                }
+                onChangeText={(value) => {
+                  setStudentId(value.replace(/\D/g, '').slice(0, 10));
+                  setStudentIdError('');
+                }}
                 keyboardType="number-pad"
                 maxLength={10}
               />
+              {studentIdError ? (
+                <Text style={styles.errorText}>{studentIdError}</Text>
+              ) : null}
 
               <Text style={styles.helper}>
                 Your Student ID will automatically be used when booking sessions.
@@ -160,39 +198,63 @@ export default function AuthScreen() {
 
           <Text style={styles.label}>Email Address</Text>
           <TextInput
-            style={styles.input}
+            style={[styles.input, emailError ? styles.inputError : null]}
             placeholder="Enter your email"
             placeholderTextColor={colors.textSecondary}
             value={email}
-            onChangeText={setEmail}
+            onChangeText={(value) => {
+              setEmail(value);
+              setEmailError('');
+              setPasswordError('');
+            }}
             keyboardType="email-address"
             autoCapitalize="none"
             autoCorrect={false}
           />
+          {emailError ? (
+            <Text style={styles.errorText}>{emailError}</Text>
+          ) : null}
 
           <Text style={styles.label}>Password</Text>
           <TextInput
-            style={styles.input}
+            style={[styles.input, passwordError ? styles.inputError : null]}
             placeholder="Enter your password"
             placeholderTextColor={colors.textSecondary}
             value={password}
-            onChangeText={setPassword}
+            onChangeText={(value) => {
+              setPassword(value);
+              setPasswordError('');
+            }}
             secureTextEntry
             autoCapitalize="none"
           />
+          {passwordError ? (
+            <Text style={styles.errorText}>{passwordError}</Text>
+          ) : null}
 
           {isRegistering && (
             <>
               <Text style={styles.label}>Confirm Password</Text>
               <TextInput
-                style={styles.input}
+                style={[
+                  styles.input,
+                  confirmPasswordError ? styles.inputError : null,
+                ]}
                 placeholder="Confirm your password"
                 placeholderTextColor={colors.textSecondary}
                 value={confirmPassword}
-                onChangeText={setConfirmPassword}
+                onChangeText={(value) => {
+                  setConfirmPassword(value);
+                  setConfirmPasswordError('');
+                }}
                 secureTextEntry
                 autoCapitalize="none"
               />
+              {confirmPasswordError ? (
+                <Text style={styles.errorText}>
+                  {confirmPasswordError}
+                </Text>
+              ) : null}
             </>
           )}
 
@@ -216,6 +278,7 @@ export default function AuthScreen() {
               setIsRegistering(!isRegistering);
               setPassword('');
               setConfirmPassword('');
+              clearErrors();
             }}
             disabled={loading}
           >
@@ -291,6 +354,16 @@ function createStyles(colors: ThemeColors) {
       paddingVertical: 14,
       color: colors.text,
       fontSize: 15,
+    },
+    inputError: {
+      borderColor: '#DC2626',
+      borderWidth: 1.5,
+    },
+    errorText: {
+      color: '#DC2626',
+      fontSize: 12,
+      marginTop: 5,
+      marginLeft: 2,
     },
     helper: {
       color: colors.textSecondary,
