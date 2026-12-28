@@ -27,6 +27,14 @@ type BookingRow = {
   created_at: string;
 };
 
+const AVATAR_EMOJIS = [
+  '👨‍🎓', '👩‍🎓', '🧑‍🎓', '👨‍💻', '👩‍💻', '🧑‍💻',
+  '😀', '😎', '🥰', '🤓', '😊', '😇',
+  '🐱', '🐼', '🐻', '🦊', '🐸', '🐰',
+  '🌸', '🌻', '🌈', '⭐', '💖', '📚',
+  '🎨', '🚀', '🦋', '🍀', '🎧', '🏆',
+];
+
 const themeOptions: {
   key: ThemeName;
   label: string;
@@ -74,6 +82,9 @@ export default function ProfileScreen() {
   const [avatarUrl, setAvatarUrl] = useState<string | null>(
     user?.user_metadata?.avatar_url ?? null,
   );
+  const [avatarEmoji, setAvatarEmoji] = useState<string | null>(
+    user?.user_metadata?.avatar_emoji ?? null,
+  );
   const [studentId, setStudentId] = useState(
     user?.user_metadata?.student_id ?? 'Not available',
   );
@@ -83,6 +94,7 @@ export default function ProfileScreen() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [editVisible, setEditVisible] = useState(false);
+  const [emojiVisible, setEmojiVisible] = useState(false);
   const [nameInput, setNameInput] = useState(fullName);
 
   const loadProfile = useCallback(async () => {
@@ -125,6 +137,7 @@ export default function ProfileScreen() {
 
     setFullName(user.user_metadata?.full_name ?? '');
     setAvatarUrl(user.user_metadata?.avatar_url ?? null);
+    setAvatarEmoji(user.user_metadata?.avatar_emoji ?? null);
     setMemberSince(
       user.created_at
         ? new Date(user.created_at).toLocaleDateString()
@@ -200,7 +213,7 @@ export default function ProfileScreen() {
     setSaving(true);
 
     const { error } = await supabase.auth.updateUser({
-      data: { avatar_url: selectedUri },
+      data: { avatar_url: selectedUri, avatar_emoji: null },
     });
 
     setSaving(false);
@@ -211,7 +224,36 @@ export default function ProfileScreen() {
     }
 
     setAvatarUrl(selectedUri);
+    setAvatarEmoji(null);
     Alert.alert('Success', 'Your profile photo has been updated.');
+  };
+
+  const saveAvatarEmoji = async (emoji: string) => {
+    setSaving(true);
+
+    const { error } = await supabase.auth.updateUser({
+      data: { avatar_url: null, avatar_emoji: emoji },
+    });
+
+    setSaving(false);
+
+    if (error) {
+      Alert.alert('Avatar update failed', error.message);
+      return;
+    }
+
+    setAvatarUrl(null);
+    setAvatarEmoji(emoji);
+    setEmojiVisible(false);
+    Alert.alert('Success', 'Your emoji avatar has been updated.');
+  };
+
+  const chooseAvatar = () => {
+    Alert.alert('Profile Avatar', 'How would you like to set your avatar?', [
+      { text: 'Choose Photo', onPress: () => void changePhoto() },
+      { text: 'Choose Emoji', onPress: () => setEmojiVisible(true) },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
   };
 
   const confirmLogout = () => {
@@ -247,31 +289,28 @@ export default function ProfileScreen() {
               Manage your student account
             </Text>
           </View>
-
           <View style={styles.headerIcon}>
-            <Ionicons
-              name="person-outline"
-              size={23}
-              color={colors.primary}
-            />
+            <Ionicons name="person-outline" size={23} color={colors.primary} />
           </View>
         </View>
 
         <View style={styles.profileCard}>
-          <Pressable onPress={changePhoto} style={styles.avatarContainer}>
+          <Pressable onPress={chooseAvatar} style={styles.avatarContainer}>
             {avatarUrl ? (
               <Image source={{ uri: avatarUrl }} style={styles.avatar} />
             ) : (
               <View style={styles.avatar}>
-                <Text style={styles.avatarText}>{initials}</Text>
+                <Text style={avatarEmoji ? styles.avatarEmoji : styles.avatarText}>
+                  {avatarEmoji || initials}
+                </Text>
               </View>
             )}
-
             <View style={styles.cameraButton}>
               <Ionicons name="camera" size={15} color="#FFFFFF" />
             </View>
           </Pressable>
 
+          <Text style={styles.avatarHint}>Tap avatar to change photo or emoji</Text>
           <Text style={styles.name}>{fullName || 'Student'}</Text>
           <Text style={styles.email}>
             {user?.email ?? 'No email available'}
@@ -290,15 +329,10 @@ export default function ProfileScreen() {
         </View>
 
         <Text style={styles.sectionTitle}>Booking Overview</Text>
-
         <View style={styles.statsRow}>
           <View style={styles.statCard}>
             <View style={styles.statIcon}>
-              <Ionicons
-                name="calendar-outline"
-                size={21}
-                color={colors.primary}
-              />
+              <Ionicons name="calendar-outline" size={21} color={colors.primary} />
             </View>
             <Text style={styles.statNumber}>
               {loading ? '...' : totalBookings}
@@ -322,32 +356,15 @@ export default function ProfileScreen() {
         </View>
 
         <Text style={styles.sectionTitle}>Account Information</Text>
-
         <View style={styles.infoCard}>
-          <InfoRow
-            icon="card-outline"
-            label="Student ID"
-            value={studentId}
-            colors={colors}
-          />
+          <InfoRow icon="card-outline" label="Student ID" value={studentId} colors={colors} />
           <View style={styles.separator} />
-          <InfoRow
-            icon="mail-outline"
-            label="Email Address"
-            value={user?.email ?? 'Not available'}
-            colors={colors}
-          />
+          <InfoRow icon="mail-outline" label="Email Address" value={user?.email ?? 'Not available'} colors={colors} />
           <View style={styles.separator} />
-          <InfoRow
-            icon="time-outline"
-            label="Member Since"
-            value={memberSince || 'Loading...'}
-            colors={colors}
-          />
+          <InfoRow icon="time-outline" label="Member Since" value={memberSince || 'Loading...'} colors={colors} />
         </View>
 
         <Text style={styles.sectionTitle}>Account Settings</Text>
-
         <View style={styles.infoCard}>
           <SettingRow
             icon="person-outline"
@@ -361,8 +378,8 @@ export default function ProfileScreen() {
           <View style={styles.separator} />
           <SettingRow
             icon="image-outline"
-            label="Change Profile Photo"
-            onPress={changePhoto}
+            label="Change Profile Photo or Emoji"
+            onPress={chooseAvatar}
             colors={colors}
           />
           <View style={styles.separator} />
@@ -386,48 +403,25 @@ export default function ProfileScreen() {
             return (
               <View key={option.key}>
                 <Pressable
-                  style={[
-                    styles.themeOption,
-                    selected && styles.selectedThemeOption,
-                  ]}
-                  onPress={() => {
-                    void setTheme(option.key);
-                  }}
+                  style={[styles.themeOption, selected && styles.selectedThemeOption]}
+                  onPress={() => void setTheme(option.key)}
                 >
-                  <View
-                    style={[
-                      styles.themeIcon,
-                      { backgroundColor: option.preview },
-                    ]}
-                  >
+                  <View style={[styles.themeIcon, { backgroundColor: option.preview }]}>
                     <Ionicons
                       name={option.icon}
                       size={20}
-                      color={
-                        option.key === 'dark' ? '#FFFFFF' : colors.primaryDark
-                      }
+                      color={option.key === 'dark' ? '#FFFFFF' : colors.primaryDark}
                     />
                   </View>
-
                   <View style={styles.themeTextContainer}>
                     <Text style={styles.themeLabel}>{option.label}</Text>
-                    <Text style={styles.themeDescription}>
-                      {option.description}
-                    </Text>
+                    <Text style={styles.themeDescription}>{option.description}</Text>
                   </View>
-
                   {selected && (
-                    <Ionicons
-                      name="checkmark-circle"
-                      size={23}
-                      color={colors.primary}
-                    />
+                    <Ionicons name="checkmark-circle" size={23} color={colors.primary} />
                   )}
                 </Pressable>
-
-                {index < themeOptions.length - 1 && (
-                  <View style={styles.separator} />
-                )}
+                {index < themeOptions.length - 1 && <View style={styles.separator} />}
               </View>
             );
           })}
@@ -438,9 +432,7 @@ export default function ProfileScreen() {
           <Text style={styles.logoutText}>Log Out</Text>
         </Pressable>
 
-        <Text style={styles.footer}>
-          TutorHub - Student Learning Community
-        </Text>
+        <Text style={styles.footer}>TutorHub - Student Learning Community</Text>
       </ScrollView>
 
       {saving && (
@@ -449,6 +441,45 @@ export default function ProfileScreen() {
           <Text style={styles.savingText}>Saving changes...</Text>
         </View>
       )}
+
+      <Modal
+        visible={emojiVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setEmojiVisible(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Choose Your Avatar</Text>
+            <Text style={styles.modalSubtitle}>
+              Pick an emoji to represent your profile.
+            </Text>
+
+            <View style={styles.emojiGrid}>
+              {AVATAR_EMOJIS.map((emoji) => (
+                <Pressable
+                  key={emoji}
+                  style={[
+                    styles.emojiOption,
+                    avatarEmoji === emoji && styles.selectedEmoji,
+                  ]}
+                  onPress={() => void saveAvatarEmoji(emoji)}
+                  disabled={saving}
+                >
+                  <Text style={styles.emojiOptionText}>{emoji}</Text>
+                </Pressable>
+              ))}
+            </View>
+
+            <Pressable
+              style={styles.cancelButton}
+              onPress={() => setEmojiVisible(false)}
+            >
+              <Text style={styles.cancelText}>Cancel</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
 
       <Modal
         visible={editVisible}
@@ -460,7 +491,6 @@ export default function ProfileScreen() {
           <View style={styles.modalCard}>
             <Text style={styles.modalTitle}>Edit Your Profile</Text>
             <Text style={styles.inputLabel}>Full Name</Text>
-
             <TextInput
               value={nameInput}
               onChangeText={setNameInput}
@@ -469,7 +499,6 @@ export default function ProfileScreen() {
               style={styles.nameInput}
               autoCapitalize="words"
             />
-
             <View style={styles.modalActions}>
               <Pressable
                 style={styles.cancelButton}
@@ -477,7 +506,6 @@ export default function ProfileScreen() {
               >
                 <Text style={styles.cancelText}>Cancel</Text>
               </Pressable>
-
               <Pressable
                 style={styles.saveButton}
                 onPress={saveName}
@@ -511,9 +539,7 @@ function InfoRow({
         <Text style={[rowStyles.infoLabel, { color: colors.textSecondary }]}>
           {label}
         </Text>
-        <Text style={[rowStyles.infoValue, { color: colors.text }]}>
-          {value}
-        </Text>
+        <Text style={[rowStyles.infoValue, { color: colors.text }]}>{value}</Text>
       </View>
     </View>
   );
@@ -533,14 +559,8 @@ function SettingRow({
   return (
     <Pressable style={rowStyles.settingRow} onPress={onPress}>
       <Ionicons name={icon} size={20} color={colors.primary} />
-      <Text style={[rowStyles.settingLabel, { color: colors.text }]}>
-        {label}
-      </Text>
-      <Ionicons
-        name="chevron-forward"
-        size={18}
-        color={colors.textSecondary}
-      />
+      <Text style={[rowStyles.settingLabel, { color: colors.text }]}>{label}</Text>
+      <Ionicons name="chevron-forward" size={18} color={colors.textSecondary} />
     </Pressable>
   );
 }
@@ -552,40 +572,22 @@ const rowStyles = StyleSheet.create({
     paddingVertical: 15,
     gap: 13,
   },
-  infoText: {
-    flex: 1,
-  },
-  infoLabel: {
-    fontSize: 11,
-  },
-  infoValue: {
-    fontSize: 14,
-    fontWeight: '700',
-    marginTop: 3,
-  },
+  infoText: { flex: 1 },
+  infoLabel: { fontSize: 11 },
+  infoValue: { fontSize: 14, fontWeight: '700', marginTop: 3 },
   settingRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 13,
     paddingVertical: 17,
   },
-  settingLabel: {
-    flex: 1,
-    fontSize: 14,
-    fontWeight: '600',
-  },
+  settingLabel: { flex: 1, fontSize: 14, fontWeight: '600' },
 });
 
 function createStyles(colors: ThemeColors) {
   return StyleSheet.create({
-    screen: {
-      flex: 1,
-      backgroundColor: colors.background,
-    },
-    content: {
-      padding: SPACING.md,
-      paddingBottom: 36,
-    },
+    screen: { flex: 1, backgroundColor: colors.background },
+    content: { padding: SPACING.md, paddingBottom: 36 },
     header: {
       flexDirection: 'row',
       justifyContent: 'space-between',
@@ -593,16 +595,8 @@ function createStyles(colors: ThemeColors) {
       marginBottom: SPACING.lg,
       marginTop: SPACING.sm,
     },
-    headerTitle: {
-      fontSize: 27,
-      fontWeight: '800',
-      color: colors.primaryDark,
-    },
-    headerSubtitle: {
-      color: colors.textSecondary,
-      fontSize: 13,
-      marginTop: 4,
-    },
+    headerTitle: { fontSize: 27, fontWeight: '800', color: colors.primaryDark },
+    headerSubtitle: { color: colors.textSecondary, fontSize: 13, marginTop: 4 },
     headerIcon: {
       width: 43,
       height: 43,
@@ -621,7 +615,7 @@ function createStyles(colors: ThemeColors) {
       borderColor: colors.border,
     },
     avatarContainer: {
-      marginBottom: 12,
+      marginBottom: 5,
       width: 108,
       height: 108,
       borderRadius: 54,
@@ -640,10 +634,12 @@ function createStyles(colors: ThemeColors) {
       justifyContent: 'center',
       overflow: 'hidden',
     },
-    avatarText: {
-      color: '#FFFFFF',
-      fontSize: 32,
-      fontWeight: '800',
+    avatarText: { color: '#FFFFFF', fontSize: 32, fontWeight: '800' },
+    avatarEmoji: { fontSize: 43 },
+    avatarHint: {
+      color: colors.textSecondary,
+      fontSize: 10,
+      marginBottom: 9,
     },
     cameraButton: {
       position: 'absolute',
@@ -658,16 +654,8 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
       justifyContent: 'center',
     },
-    name: {
-      fontSize: 21,
-      fontWeight: '800',
-      color: colors.text,
-    },
-    email: {
-      color: colors.textSecondary,
-      fontSize: 13,
-      marginTop: 5,
-    },
+    name: { fontSize: 21, fontWeight: '800', color: colors.text },
+    email: { color: colors.textSecondary, fontSize: 13, marginTop: 5 },
     editButton: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -678,22 +666,14 @@ function createStyles(colors: ThemeColors) {
       borderRadius: RADIUS.full,
       marginTop: 17,
     },
-    editButtonText: {
-      color: '#FFFFFF',
-      fontWeight: '700',
-      fontSize: 13,
-    },
+    editButtonText: { color: '#FFFFFF', fontWeight: '700', fontSize: 13 },
     sectionTitle: {
       fontSize: 17,
       fontWeight: '800',
       color: colors.primaryDark,
       marginBottom: 11,
     },
-    statsRow: {
-      flexDirection: 'row',
-      gap: 12,
-      marginBottom: SPACING.xl,
-    },
+    statsRow: { flexDirection: 'row', gap: 12, marginBottom: SPACING.xl },
     statCard: {
       flex: 1,
       backgroundColor: colors.surface,
@@ -711,19 +691,9 @@ function createStyles(colors: ThemeColors) {
       justifyContent: 'center',
       marginBottom: 12,
     },
-    completedIcon: {
-      backgroundColor: colors.border,
-    },
-    statNumber: {
-      fontSize: 27,
-      fontWeight: '800',
-      color: colors.primaryDark,
-    },
-    statLabel: {
-      color: colors.textSecondary,
-      fontSize: 12,
-      marginTop: 3,
-    },
+    completedIcon: { backgroundColor: colors.border },
+    statNumber: { fontSize: 27, fontWeight: '800', color: colors.primaryDark },
+    statLabel: { color: colors.textSecondary, fontSize: 12, marginTop: 3 },
     infoCard: {
       backgroundColor: colors.surface,
       borderRadius: RADIUS.lg,
@@ -732,10 +702,7 @@ function createStyles(colors: ThemeColors) {
       borderWidth: 1,
       borderColor: colors.border,
     },
-    separator: {
-      height: 1,
-      backgroundColor: colors.border,
-    },
+    separator: { height: 1, backgroundColor: colors.border },
     themeSubtitle: {
       color: colors.textSecondary,
       fontSize: 13,
@@ -748,9 +715,7 @@ function createStyles(colors: ThemeColors) {
       gap: 12,
       paddingVertical: 14,
     },
-    selectedThemeOption: {
-      opacity: 1,
-    },
+    selectedThemeOption: { opacity: 1 },
     themeIcon: {
       width: 42,
       height: 42,
@@ -760,19 +725,9 @@ function createStyles(colors: ThemeColors) {
       borderWidth: 1,
       borderColor: colors.border,
     },
-    themeTextContainer: {
-      flex: 1,
-    },
-    themeLabel: {
-      color: colors.text,
-      fontSize: 14,
-      fontWeight: '700',
-    },
-    themeDescription: {
-      color: colors.textSecondary,
-      fontSize: 11,
-      marginTop: 3,
-    },
+    themeTextContainer: { flex: 1 },
+    themeLabel: { color: colors.text, fontSize: 14, fontWeight: '700' },
+    themeDescription: { color: colors.textSecondary, fontSize: 11, marginTop: 3 },
     logoutButton: {
       height: 53,
       borderRadius: RADIUS.lg,
@@ -785,11 +740,7 @@ function createStyles(colors: ThemeColors) {
       gap: 9,
       marginTop: 2,
     },
-    logoutText: {
-      color: colors.danger,
-      fontSize: 15,
-      fontWeight: '800',
-    },
+    logoutText: { color: colors.danger, fontSize: 15, fontWeight: '800' },
     footer: {
       color: colors.textSecondary,
       fontSize: 11,
@@ -806,18 +757,43 @@ function createStyles(colors: ThemeColors) {
       backgroundColor: colors.surface,
       borderRadius: RADIUS.xl,
       padding: 22,
+      maxHeight: '85%',
     },
     modalTitle: {
       color: colors.primaryDark,
       fontSize: 20,
       fontWeight: '800',
-      marginBottom: 20,
+      marginBottom: 8,
     },
-    inputLabel: {
+    modalSubtitle: {
       color: colors.textSecondary,
       fontSize: 13,
-      marginBottom: 7,
+      marginBottom: 18,
     },
+    emojiGrid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      justifyContent: 'center',
+      gap: 10,
+      marginBottom: 20,
+    },
+    emojiOption: {
+      width: 48,
+      height: 48,
+      borderRadius: 14,
+      backgroundColor: colors.background,
+      borderWidth: 1,
+      borderColor: colors.border,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    selectedEmoji: {
+      borderColor: colors.primary,
+      borderWidth: 2,
+      backgroundColor: colors.border,
+    },
+    emojiOptionText: { fontSize: 27 },
+    inputLabel: { color: colors.textSecondary, fontSize: 13, marginBottom: 7 },
     nameInput: {
       borderWidth: 1,
       borderColor: colors.border,
@@ -838,21 +814,16 @@ function createStyles(colors: ThemeColors) {
       paddingVertical: 12,
       borderRadius: RADIUS.md,
       backgroundColor: colors.border,
+      alignItems: 'center',
     },
-    cancelText: {
-      color: colors.text,
-      fontWeight: '700',
-    },
+    cancelText: { color: colors.text, fontWeight: '700' },
     saveButton: {
       paddingHorizontal: 17,
       paddingVertical: 12,
       borderRadius: RADIUS.md,
       backgroundColor: colors.primary,
     },
-    saveText: {
-      color: '#FFFFFF',
-      fontWeight: '700',
-    },
+    saveText: { color: '#FFFFFF', fontWeight: '700' },
     savingOverlay: {
       position: 'absolute',
       top: 0,
@@ -863,10 +834,6 @@ function createStyles(colors: ThemeColors) {
       alignItems: 'center',
       justifyContent: 'center',
     },
-    savingText: {
-      marginTop: 10,
-      color: colors.primary,
-      fontWeight: '700',
-    },
+    savingText: { marginTop: 10, color: colors.primary, fontWeight: '700' },
   });
 }
