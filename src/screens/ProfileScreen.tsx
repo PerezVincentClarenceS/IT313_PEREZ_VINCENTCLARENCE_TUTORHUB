@@ -19,6 +19,14 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { supabase } from '../config/supabase';
 import { SPACING, RADIUS, type ThemeColors, type ThemeName } from '../theme';
+import { calculateStudyStreak, getStudyStreakMessage } from '../utils/studyStreak';
+
+function toLocalDateKey(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
 
 type BookingRow = {
   id: number;
@@ -28,11 +36,11 @@ type BookingRow = {
 };
 
 const AVATAR_EMOJIS = [
-  '👨‍🎓', '👩‍🎓', '🧑‍🎓', '👨‍💻', '👩‍💻', '🧑‍💻',
-  '😀', '😎', '🥰', '🤓', '😊', '😇',
-  '🐱', '🐼', '🐻', '🦊', '🐸', '🐰',
-  '🌸', '🌻', '🌈', '⭐', '💖', '📚',
-  '🎨', '🚀', '🦋', '🍀', '🎧', '🏆',
+  'ðŸ‘¨â€ðŸŽ“', 'ðŸ‘©â€ðŸŽ“', 'ðŸ§‘â€ðŸŽ“', 'ðŸ‘¨â€ðŸ’»', 'ðŸ‘©â€ðŸ’»', 'ðŸ§‘â€ðŸ’»',
+  'ðŸ˜€', 'ðŸ˜Ž', 'ðŸ¥°', 'ðŸ¤“', 'ðŸ˜Š', 'ðŸ˜‡',
+  'ðŸ±', 'ðŸ¼', 'ðŸ»', 'ðŸ¦Š', 'ðŸ¸', 'ðŸ°',
+  'ðŸŒ¸', 'ðŸŒ»', 'ðŸŒˆ', 'â­', 'ðŸ’–', 'ðŸ“š',
+  'ðŸŽ¨', 'ðŸš€', 'ðŸ¦‹', 'ðŸ€', 'ðŸŽ§', 'ðŸ†',
 ];
 
 const themeOptions: {
@@ -90,6 +98,11 @@ export default function ProfileScreen() {
   );
   const [totalBookings, setTotalBookings] = useState(0);
   const [completedBookings, setCompletedBookings] = useState(0);
+  const [studyStreak, setStudyStreak] = useState({
+    currentStreak: 0,
+    longestStreak: 0,
+    activeDays: new Set<string>(),
+  });
   const [memberSince, setMemberSince] = useState('');
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -120,10 +133,17 @@ export default function ProfileScreen() {
       );
 
       setTotalBookings(visibleBookings.length);
-      setCompletedBookings(
-        visibleBookings.filter(
-          (booking) => booking.status === 'Completed',
-        ).length,
+      const completed = visibleBookings.filter(
+        (booking) => booking.status === 'Completed',
+      );
+
+      setCompletedBookings(completed.length);
+      setStudyStreak(
+        calculateStudyStreak(
+          completed.map((booking) =>
+            toLocalDateKey(new Date(booking.created_at)),
+          ),
+        ),
       );
 
       const registeredStudentId = user.user_metadata?.student_id;
@@ -276,6 +296,23 @@ export default function ProfileScreen() {
     ]);
   };
 
+  const today = new Date();
+  const weekStart = new Date(today);
+  weekStart.setHours(0, 0, 0, 0);
+  weekStart.setDate(weekStart.getDate() - ((weekStart.getDay() + 6) % 7));
+
+  const weekDays = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(weekStart);
+    date.setDate(weekStart.getDate() + index);
+    const dateKey = toLocalDateKey(date);
+
+    return {
+      label: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][index],
+      active: studyStreak.activeDays.has(dateKey),
+      isToday: dateKey === toLocalDateKey(today),
+    };
+  });
+
   return (
     <View style={styles.screen}>
       <ScrollView
@@ -352,6 +389,55 @@ export default function ProfileScreen() {
               {loading ? '...' : completedBookings}
             </Text>
             <Text style={styles.statLabel}>Completed</Text>
+          </View>
+        </View>
+
+        <Text style={styles.sectionTitle}>Study Streak</Text>
+        <View style={styles.streakCard}>
+          <View style={styles.streakTopRow}>
+            <View style={styles.streakMain}>
+              <Ionicons name='flame' size={27} color={colors.primary} />
+              <Text style={styles.streakNumber}>
+                {loading ? '...' : studyStreak.currentStreak}
+              </Text>
+              <Text style={styles.streakUnit}>day streak</Text>
+            </View>
+
+            <View style={styles.streakMiniStat}>
+              <Ionicons name='trophy-outline' size={22} color={colors.primary} />
+              <Text style={styles.streakMiniNumber}>
+                {loading ? '...' : studyStreak.longestStreak}
+              </Text>
+              <Text style={styles.streakMiniLabel}>Longest</Text>
+            </View>
+          </View>
+
+          <Text style={styles.streakMessage}>
+            {loading
+              ? 'Loading your study activity...'
+              : getStudyStreakMessage(studyStreak.currentStreak)}
+          </Text>
+
+          <Text style={styles.weekTitle}>Weekly Activity</Text>
+          <View style={styles.weekRow}>
+            {weekDays.map((day) => (
+              <View key={day.label} style={styles.weekDay}>
+                <View
+                  style={[
+                    styles.weekDot,
+                    day.active && styles.weekDotActive,
+                    day.isToday && styles.weekDotToday,
+                  ]}
+                >
+                  {day.active ? (
+                    <Ionicons name='checkmark' size={16} color='#FFFFFF' />
+                  ) : (
+                    <View style={styles.weekDotInner} />
+                  )}
+                </View>
+                <Text style={styles.weekLabel}>{day.label}</Text>
+              </View>
+            ))}
           </View>
         </View>
 
@@ -694,6 +780,95 @@ function createStyles(colors: ThemeColors) {
     completedIcon: { backgroundColor: colors.border },
     statNumber: { fontSize: 27, fontWeight: '800', color: colors.primaryDark },
     statLabel: { color: colors.textSecondary, fontSize: 12, marginTop: 3 },
+    streakCard: {
+      backgroundColor: colors.surface,
+      borderRadius: RADIUS.lg,
+      padding: 16,
+      marginBottom: SPACING.xl,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    streakTopRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+    },
+    streakMain: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 9,
+    },
+    streakNumber: {
+      fontSize: 30,
+      fontWeight: '800',
+      color: colors.primaryDark,
+    },
+    streakUnit: {
+      fontSize: 13,
+      color: colors.textSecondary,
+    },
+    streakMiniStat: {
+      alignItems: 'center',
+      minWidth: 75,
+    },
+    streakMiniNumber: {
+      fontSize: 21,
+      fontWeight: '800',
+      color: colors.primaryDark,
+      marginTop: 3,
+    },
+    streakMiniLabel: {
+      fontSize: 11,
+      color: colors.textSecondary,
+    },
+    streakMessage: {
+      color: colors.textSecondary,
+      fontSize: 13,
+      marginTop: 13,
+      marginBottom: 17,
+    },
+    weekTitle: {
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.text,
+      marginBottom: 13,
+    },
+    weekRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+    },
+    weekDay: {
+      alignItems: 'center',
+      gap: 7,
+    },
+    weekDot: {
+      width: 31,
+      height: 31,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: colors.border,
+      backgroundColor: colors.background,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    weekDotActive: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
+    },
+    weekDotToday: {
+      borderWidth: 2,
+      borderColor: colors.primary,
+    },
+    weekDotInner: {
+      width: 6,
+      height: 6,
+      borderRadius: 3,
+      backgroundColor: colors.textSecondary,
+    },
+    weekLabel: {
+      fontSize: 10,
+      color: colors.textSecondary,
+    },
     infoCard: {
       backgroundColor: colors.surface,
       borderRadius: RADIUS.lg,
