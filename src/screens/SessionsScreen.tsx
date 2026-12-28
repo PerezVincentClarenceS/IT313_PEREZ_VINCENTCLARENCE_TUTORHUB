@@ -1,4 +1,4 @@
-﻿import { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import type { CompositeNavigationProp } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
@@ -58,7 +58,6 @@ export default function SessionsScreen() {
   const navigation = useNavigation<SessionsNavigationProp>();
   const { colors } = useTheme();
   const styles = createStyles(colors);
-
   const availability = useSessionAvailability();
 
   const [search, setSearch] = useState('');
@@ -88,13 +87,8 @@ export default function SessionsScreen() {
       );
       const isFull = remainingSeats === 0;
 
-      if (availabilityFilter === 'Available') {
-        return !isFull;
-      }
-
-      if (availabilityFilter === 'Full') {
-        return isFull;
-      }
+      if (availabilityFilter === 'Available') return !isFull;
+      if (availabilityFilter === 'Full') return isFull;
 
       return true;
     });
@@ -136,7 +130,10 @@ export default function SessionsScreen() {
     setRefreshing(true);
 
     try {
-      await availability.refetch();
+      await Promise.all([
+        availability.refetch(),
+        availability.refetchMyBookings?.(),
+      ]);
     } finally {
       setRefreshing(false);
     }
@@ -186,7 +183,6 @@ export default function SessionsScreen() {
 
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>Explore Categories</Text>
-
         <Pressable onPress={clearFilters} hitSlop={8}>
           <Text style={styles.clearText}>Reset filters</Text>
         </Pressable>
@@ -282,8 +278,6 @@ export default function SessionsScreen() {
                 styles.sortChip,
                 isSelected && styles.sortChipSelected,
               ]}
-              accessibilityRole="button"
-              accessibilityState={{ selected: isSelected }}
             >
               <Text
                 style={[
@@ -346,6 +340,7 @@ export default function SessionsScreen() {
               session={item}
               remainingSeats={seatInfo.remainingSeats}
               isFull={seatInfo.isFull}
+              isBooked={availability.isBooked(item.id)}
               onPress={handleSessionPress}
             />
           );

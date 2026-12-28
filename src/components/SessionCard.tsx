@@ -1,10 +1,9 @@
-﻿import {
+import {
   TouchableOpacity,
   Pressable,
   StyleSheet,
   Text,
   View,
-  Platform,
 } from 'react-native';
 
 import type { TutorSession } from '../types/tutoring';
@@ -16,6 +15,7 @@ type SessionCardProps = {
   session: TutorSession;
   remainingSeats?: number;
   isFull?: boolean;
+  isBooked?: boolean;
   onPress: (sessionId: number) => void;
 };
 
@@ -23,6 +23,7 @@ export default function SessionCard({
   session,
   remainingSeats = session.seats,
   isFull = false,
+  isBooked = false,
   onPress,
 }: SessionCardProps) {
   const { colors } = useTheme();
@@ -58,29 +59,37 @@ export default function SessionCard({
         </View>
 
         <View style={styles.rightActions}>
-          <Pressable
-            onPress={(event) => {
-              event.stopPropagation();
-              toggleFavorite(session.id);
-            }}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel={
-              isFavorite
-                ? `Remove ${session.tutor} from favorites`
-                : `Add ${session.tutor} to favorites`
-            }
-            style={styles.favoriteButton}
-          >
-            <Text
-              style={[
-                styles.heart,
-                isFavorite && styles.heartActive,
-              ]}
+          <View style={styles.actionRow}>
+            <Pressable
+              onPress={(event) => {
+                event.stopPropagation();
+                toggleFavorite(session.id);
+              }}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={
+                isFavorite
+                  ? `Remove ${session.tutor} from favorites`
+                  : `Add ${session.tutor} to favorites`
+              }
+              style={styles.favoriteButton}
             >
-              {isFavorite ? '♥' : '♡'}
-            </Text>
-          </Pressable>
+              <Text
+                style={[
+                  styles.heart,
+                  isFavorite && styles.heartActive,
+                ]}
+              >
+                {isFavorite ? '?' : '?'}
+              </Text>
+            </Pressable>
+
+            {isBooked && (
+              <View style={styles.bookedBadge}>
+                <Text style={styles.bookedText}>BOOKED</Text>
+              </View>
+            )}
+          </View>
 
           <View
             style={[
@@ -110,7 +119,7 @@ export default function SessionCard({
         </Text>
 
         <Text style={styles.detailText}>
-          {session.day} · {session.start_time}–{session.end_time}
+          {session.day} � {session.start_time}�{session.end_time}
         </Text>
 
         <Text style={styles.detailText}>
@@ -120,7 +129,7 @@ export default function SessionCard({
 
       <View style={styles.footer}>
         <Text style={styles.footerLabel}>PEER TUTORING</Text>
-        <Text style={styles.actionText}>View Session →</Text>
+        <Text style={styles.actionText}>View Session ?</Text>
       </View>
     </TouchableOpacity>
   );
@@ -135,18 +144,6 @@ function createStyles(colors: ThemeColors) {
       marginBottom: SPACING.md - 2,
       borderWidth: 1,
       borderColor: colors.border,
-      ...Platform.select({
-        ios: {
-          shadowColor: colors.primary,
-          shadowOffset: { width: 0, height: 4 },
-          shadowOpacity: 0.08,
-          shadowRadius: 10,
-        },
-        android: {
-          elevation: 3,
-        },
-        default: {},
-      }),
     },
     topRow: {
       flexDirection: 'row',
@@ -173,8 +170,13 @@ function createStyles(colors: ThemeColors) {
       marginTop: 4,
     },
     rightActions: {
-      alignItems: 'center',
+      alignItems: 'flex-end',
       gap: 8,
+    },
+    actionRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
     },
     favoriteButton: {
       minWidth: 34,
@@ -189,6 +191,20 @@ function createStyles(colors: ThemeColors) {
     },
     heartActive: {
       color: '#E05272',
+    },
+    bookedBadge: {
+      backgroundColor: '#E5F5EA',
+      borderWidth: 1,
+      borderColor: '#9BCFAC',
+      paddingHorizontal: 8,
+      paddingVertical: 5,
+      borderRadius: RADIUS.full,
+    },
+    bookedText: {
+      color: '#237A43',
+      fontSize: 9,
+      fontWeight: '800',
+      letterSpacing: 0.4,
     },
     seatsBadge: {
       backgroundColor: colors.background,
