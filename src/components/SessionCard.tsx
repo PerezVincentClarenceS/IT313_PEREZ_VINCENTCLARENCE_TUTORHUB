@@ -1,6 +1,7 @@
 ﻿
 import {
   TouchableOpacity,
+  Pressable,
   StyleSheet,
   Text,
   View,
@@ -10,6 +11,7 @@ import {
 import type { TutorSession } from '../types/tutoring';
 import { useTheme } from '../context/ThemeContext';
 import { RADIUS, SPACING, type ThemeColors } from '../theme';
+import { useFavoritesStore } from '../stores/favoritesStore';
 
 type SessionCardProps = {
   session: TutorSession;
@@ -22,6 +24,14 @@ export default function SessionCard({
 }: SessionCardProps) {
   const { colors } = useTheme();
   const styles = createStyles(colors);
+
+  const isFavorite = useFavoritesStore((state) =>
+    state.favoriteIds.includes(session.id),
+  );
+
+  const toggleFavorite = useFavoritesStore(
+    (state) => state.toggleFavorite,
+  );
 
   return (
     <TouchableOpacity
@@ -44,10 +54,36 @@ export default function SessionCard({
           <Text style={styles.category}>{session.category}</Text>
         </View>
 
-        <View style={styles.seatsBadge}>
-          <Text style={styles.seatsText}>
-            {session.seats} seats
-          </Text>
+        <View style={styles.rightActions}>
+          <Pressable
+            onPress={(event) => {
+              event.stopPropagation();
+              toggleFavorite(session.id);
+            }}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={
+              isFavorite
+                ? `Remove ${session.tutor} from favorites`
+                : `Add ${session.tutor} to favorites`
+            }
+            style={styles.favoriteButton}
+          >
+            <Text
+              style={[
+                styles.heart,
+                isFavorite && styles.heartActive,
+              ]}
+            >
+              {isFavorite ? '♥' : '♡'}
+            </Text>
+          </Pressable>
+
+          <View style={styles.seatsBadge}>
+            <Text style={styles.seatsText}>
+              {session.seats} seats
+            </Text>
+          </View>
         </View>
       </View>
 
@@ -122,6 +158,24 @@ function createStyles(colors: ThemeColors) {
       fontSize: 12,
       fontWeight: '600',
       marginTop: 4,
+    },
+    rightActions: {
+      alignItems: 'center',
+      gap: 8,
+    },
+    favoriteButton: {
+      minWidth: 34,
+      minHeight: 30,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    heart: {
+      color: colors.textSecondary,
+      fontSize: 25,
+      lineHeight: 29,
+    },
+    heartActive: {
+      color: '#E05272',
     },
     seatsBadge: {
       backgroundColor: colors.background,

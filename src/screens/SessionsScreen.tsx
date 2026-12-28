@@ -22,6 +22,7 @@ import type { Category } from '../types/tutoring';
 import type { AppTabParamList } from '../navigation/AppTabs';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { useTheme } from '../context/ThemeContext';
+import { useFavoritesStore } from '../stores/favoritesStore';
 import { SPACING, RADIUS, type ThemeColors } from '../theme';
 
 type SessionsNavigationProp = CompositeNavigationProp<
@@ -46,12 +47,18 @@ export default function SessionsScreen() {
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] =
     useState<Category | 'All'>('All');
+  const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
-  const filteredSessions = useMemo(
-    () => filterSessions(sessions, search, selectedCategory),
-    [search, selectedCategory],
-  );
+  const favoriteIds = useFavoritesStore((state) => state.favoriteIds);
+
+  const filteredSessions = useMemo(() => {
+    const results = filterSessions(sessions, search, selectedCategory);
+
+    return showFavoritesOnly
+      ? results.filter((session) => favoriteIds.includes(session.id))
+      : results;
+  }, [search, selectedCategory, showFavoritesOnly, favoriteIds]);
 
   const handleSessionPress = (sessionId: number) => {
     const rootNavigation =
@@ -73,6 +80,7 @@ export default function SessionsScreen() {
   const clearFilters = () => {
     setSearch('');
     setSelectedCategory('All');
+    setShowFavoritesOnly(false);
   };
 
   const renderHeader = () => (
@@ -153,6 +161,27 @@ export default function SessionsScreen() {
           {filteredSessions.length} found
         </Text>
       </View>
+
+      <Pressable
+        onPress={() => setShowFavoritesOnly((current) => !current)}
+        style={[
+          styles.favoritesFilter,
+          showFavoritesOnly && styles.favoritesFilterSelected,
+        ]}
+        accessibilityRole="button"
+        accessibilityLabel={
+          showFavoritesOnly ? 'Show all sessions' : 'Show favorite sessions only'
+        }
+      >
+        <Text
+          style={[
+            styles.favoritesFilterText,
+            showFavoritesOnly && styles.favoritesFilterTextSelected,
+          ]}
+        >
+          {showFavoritesOnly ? '♥  Showing Favorites' : '♡  Favorites Only'}
+        </Text>
+      </Pressable>
     </View>
   );
 
@@ -170,9 +199,13 @@ export default function SessionsScreen() {
         ListHeaderComponent={renderHeader}
         ListEmptyComponent={
           <View style={styles.emptyContainer}>
-            <Text style={styles.emptyTitle}>No sessions found</Text>
+            <Text style={styles.emptyTitle}>
+              {showFavoritesOnly ? 'No favorite sessions yet' : 'No sessions found'}
+            </Text>
             <Text style={styles.emptyMessage}>
-              Try another keyword or category.
+              {showFavoritesOnly
+                ? 'Tap the heart on a session to add it to your favorites.'
+                : 'Try another keyword or category.'}
             </Text>
           </View>
         }
@@ -306,12 +339,34 @@ function createStyles(colors: ThemeColors) {
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'center',
-      marginBottom: SPACING.md - 2,
+      marginBottom: SPACING.sm,
     },
     resultCount: {
       color: colors.textSecondary,
       fontSize: 12,
       fontWeight: '600',
+    },
+    favoritesFilter: {
+      alignSelf: 'flex-start',
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: RADIUS.full,
+      paddingHorizontal: 16,
+      paddingVertical: 9,
+      marginBottom: SPACING.md,
+    },
+    favoritesFilterSelected: {
+      backgroundColor: '#E05272',
+      borderColor: '#E05272',
+    },
+    favoritesFilterText: {
+      color: colors.textSecondary,
+      fontSize: 12,
+      fontWeight: '700',
+    },
+    favoritesFilterTextSelected: {
+      color: '#FFFFFF',
     },
     emptyContainer: {
       alignItems: 'center',
@@ -326,6 +381,7 @@ function createStyles(colors: ThemeColors) {
       color: colors.textSecondary,
       fontSize: 13,
       marginTop: 7,
+      textAlign: 'center',
     },
   });
 }
