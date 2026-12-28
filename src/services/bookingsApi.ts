@@ -8,6 +8,35 @@ export type CreateBookingInput = {
   topic: string;
 };
 
+export type SessionBookingCount = {
+  session_id: number;
+  active_bookings: number;
+};
+
+export async function getSessionBookingCounts(): Promise<
+  SessionBookingCount[]
+> {
+  const { data, error } = await supabase.rpc(
+    'get_session_booking_counts',
+  );
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  const rows = (data ?? []) as Array<{
+    session_id: number | string;
+    active_bookings: number | string;
+  }>;
+
+  return rows.map(
+    (item): SessionBookingCount => ({
+      session_id: Number(item.session_id),
+      active_bookings: Number(item.active_bookings),
+    }),
+  );
+}
+
 export async function createBooking(input: CreateBookingInput) {
   const { data, error } = await supabase
     .from('bookings')
@@ -24,8 +53,11 @@ export async function createBooking(input: CreateBookingInput) {
 
   if (error) {
     if (error.code === '23505') {
-      throw new Error('You already have an active booking for this session.');
+      throw new Error(
+        'You already have an active booking for this session.',
+      );
     }
+
     throw new Error(error.message);
   }
 
@@ -46,7 +78,10 @@ export async function getMyBookings(userId: string) {
   return data ?? [];
 }
 
-export async function cancelBooking(bookingId: number, userId: string) {
+export async function cancelBooking(
+  bookingId: number,
+  userId: string,
+) {
   const { data, error } = await supabase
     .from('bookings')
     .update({ status: 'Cancelled' })
@@ -65,7 +100,10 @@ export async function cancelBooking(bookingId: number, userId: string) {
   return data;
 }
 
-export async function checkInBooking(bookingId: number, userId: string) {
+export async function checkInBooking(
+  bookingId: number,
+  userId: string,
+) {
   const { data, error } = await supabase
     .from('bookings')
     .update({ checked_in: true })
@@ -104,7 +142,9 @@ export async function hideBookings(
   if (error) throw new Error(error.message);
 
   if (!data || data.length !== bookingIds.length) {
-    throw new Error('Some bookings could not be hidden. Please refresh and try again.');
+    throw new Error(
+      'Some bookings could not be hidden. Please refresh and try again.',
+    );
   }
 
   return data;

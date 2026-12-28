@@ -1,5 +1,4 @@
-﻿
-import { fireEvent, render } from '@testing-library/react-native';
+﻿import { fireEvent, render } from '@testing-library/react-native';
 
 import SessionCard from '../components/SessionCard';
 import { sessions } from '../data/sessions';
@@ -9,10 +8,18 @@ describe('SessionCard', () => {
   const session = sessions[0];
   const mockOnPress = jest.fn();
 
-  const renderSessionCard = async () =>
+  const renderSessionCard = async (
+    remainingSeats = session.seats,
+    isFull = false,
+  ) =>
     await render(
       <ThemeProvider>
-        <SessionCard session={session} onPress={mockOnPress} />
+        <SessionCard
+          session={session}
+          remainingSeats={remainingSeats}
+          isFull={isFull}
+          onPress={mockOnPress}
+        />
       </ThemeProvider>,
     );
 
@@ -27,7 +34,7 @@ describe('SessionCard', () => {
     expect(getByText(session.category)).toBeTruthy();
   });
 
-  it('displays tutor, schedule, room, and available seats', async () => {
+  it('displays tutor, schedule, room, and remaining seats', async () => {
     const { getByText } = await renderSessionCard();
 
     expect(getByText(`Tutor: ${session.tutor}`)).toBeTruthy();
@@ -35,7 +42,19 @@ describe('SessionCard', () => {
       getByText(`${session.day} · ${session.start_time}–${session.end_time}`),
     ).toBeTruthy();
     expect(getByText(`Room: ${session.room}`)).toBeTruthy();
-    expect(getByText(`${session.seats} seats`)).toBeTruthy();
+    expect(getByText(`${session.seats} seats left`)).toBeTruthy();
+  });
+
+  it('displays the updated remaining seat count', async () => {
+    const { getByText } = await renderSessionCard(2, false);
+
+    expect(getByText('2 seats left')).toBeTruthy();
+  });
+
+  it('displays FULL when no seats remain', async () => {
+    const { getByText } = await renderSessionCard(0, true);
+
+    expect(getByText('FULL')).toBeTruthy();
   });
 
   it('calls onPress with the correct session ID', async () => {

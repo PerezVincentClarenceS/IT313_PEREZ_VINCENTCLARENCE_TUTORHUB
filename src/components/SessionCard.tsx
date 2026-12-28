@@ -1,5 +1,4 @@
-﻿
-import {
+﻿import {
   TouchableOpacity,
   Pressable,
   StyleSheet,
@@ -15,11 +14,15 @@ import { useFavoritesStore } from '../stores/favoritesStore';
 
 type SessionCardProps = {
   session: TutorSession;
+  remainingSeats?: number;
+  isFull?: boolean;
   onPress: (sessionId: number) => void;
 };
 
 export default function SessionCard({
   session,
+  remainingSeats = session.seats,
+  isFull = false,
   onPress,
 }: SessionCardProps) {
   const { colors } = useTheme();
@@ -79,9 +82,19 @@ export default function SessionCard({
             </Text>
           </Pressable>
 
-          <View style={styles.seatsBadge}>
-            <Text style={styles.seatsText}>
-              {session.seats} seats
+          <View
+            style={[
+              styles.seatsBadge,
+              isFull && styles.fullBadge,
+            ]}
+          >
+            <Text
+              style={[
+                styles.seatsText,
+                isFull && styles.fullText,
+              ]}
+            >
+              {isFull ? 'FULL' : `${remainingSeats} seats left`}
             </Text>
           </View>
         </View>
@@ -185,10 +198,17 @@ function createStyles(colors: ThemeColors) {
       paddingVertical: 6,
       borderRadius: RADIUS.full,
     },
+    fullBadge: {
+      backgroundColor: '#FCE8E8',
+      borderColor: '#E05252',
+    },
     seatsText: {
       color: colors.primary,
       fontSize: 11,
       fontWeight: '700',
+    },
+    fullText: {
+      color: '#C62828',
     },
     description: {
       color: colors.textSecondary,

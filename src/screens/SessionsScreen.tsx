@@ -1,5 +1,4 @@
-
-import { useMemo, useState } from 'react';
+﻿import { useMemo, useState } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import type { CompositeNavigationProp } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
@@ -24,12 +23,15 @@ import type { AppTabParamList } from '../navigation/AppTabs';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { useTheme } from '../context/ThemeContext';
 import { useFavoritesStore } from '../stores/favoritesStore';
+import useSessionAvailability from '../hooks/useSessionAvailability';
 import { SPACING, RADIUS, type ThemeColors } from '../theme';
 
 type SessionsNavigationProp = CompositeNavigationProp<
   BottomTabNavigationProp<AppTabParamList, 'Sessions'>,
   NativeStackNavigationProp<RootStackParamList>
 >;
+
+type AvailabilityFilter = 'All Sessions' | 'Available' | 'Full';
 
 const categories: (Category | 'All')[] = [
   'All',
@@ -40,10 +42,16 @@ const categories: (Category | 'All')[] = [
   'Business',
 ];
 
+const availabilityOptions: AvailabilityFilter[] = [
+  'All Sessions',
+  'Available',
+  'Full',
+];
+
 const sortOptions: { label: string; value: SessionSortOption }[] = [
   { label: 'Day & Time', value: 'schedule' },
   { label: 'Most Seats', value: 'seats' },
-  { label: 'Subject A–Z', value: 'subject' },
+  { label: 'Subject A-Z', value: 'subject' },
 ];
 
 export default function SessionsScreen() {
@@ -51,17 +59,51 @@ export default function SessionsScreen() {
   const { colors } = useTheme();
   const styles = createStyles(colors);
 
+  const availability = useSessionAvailability();
+
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] =
     useState<Category | 'All'>('All');
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
   const [sortBy, setSortBy] = useState<SessionSortOption>('schedule');
+  const [availabilityFilter, setAvailabilityFilter] =
+    useState<AvailabilityFilter>('All Sessions');
   const [refreshing, setRefreshing] = useState(false);
 
   const favoriteIds = useFavoritesStore((state) => state.favoriteIds);
 
   const filteredSessions = useMemo(() => {
-    const results = filterSessions(sessions, search, selectedCategory);
+    const bookingCounts = new Map(
+      (availability.data ?? []).map((item) => [
+        item.session_id,
+        item.active_bookings,
+      ]),
+    );
+
+    const availabilityResults = sessions.filter((session) => {
+      const activeBookings = bookingCounts.get(session.id) ?? 0;
+      const remainingSeats = Math.max(
+        0,
+        session.seats - activeBookings,
+      );
+      const isFull = remainingSeats === 0;
+
+      if (availabilityFilter === 'Available') {
+        return !isFull;
+      }
+
+      if (availabilityFilter === 'Full') {
+        return isFull;
+      }
+
+      return true;
+    });
+
+    const results = filterSessions(
+      availabilityResults,
+      search,
+      selectedCategory,
+    );
 
     const favoriteResults = showFavoritesOnly
       ? results.filter((session) => favoriteIds.includes(session.id))
@@ -69,6 +111,8 @@ export default function SessionsScreen() {
 
     return sortSessions(favoriteResults, sortBy);
   }, [
+    availability.data,
+    availabilityFilter,
     search,
     selectedCategory,
     showFavoritesOnly,
@@ -88,9 +132,14 @@ export default function SessionsScreen() {
     rootNavigation.navigate('SessionDetails', { sessionId });
   };
 
-  const handleRefresh = () => {
+  const handleRefresh = async () => {
     setRefreshing(true);
-    setTimeout(() => setRefreshing(false), 500);
+
+    try {
+      await availability.refetch();
+    } finally {
+      setRefreshing(false);
+    }
   };
 
   const clearFilters = () => {
@@ -98,6 +147,7 @@ export default function SessionsScreen() {
     setSelectedCategory('All');
     setShowFavoritesOnly(false);
     setSortBy('schedule');
+    setAvailabilityFilter('All Sessions');
   };
 
   const renderHeader = () => (
@@ -173,6 +223,50 @@ export default function SessionsScreen() {
       />
 
       <View style={styles.sectionHeader}>
+        <Text style={styles.sectionTitle}>Seat Availability</Text>
+      </View>
+
+      <View style={styles.availabilityOptions}>
+        {availabilityOptions.map((option) => {
+          const isSelected = availabilityFilter === option;
+
+          return (
+            <Pressable
+              key={option}
+              onPress={() => setAvailabilityFilter(option)}
+              style={[
+                styles.availabilityChip,
+                isSelected && styles.availabilityChipSelected,
+              ]}
+              accessibilityRole="button"
+              accessibilityState={{ selected: isSelected }}
+            >
+              <Text
+                style={[
+                  styles.availabilityText,
+                  isSelected && styles.availabilityTextSelected,
+                ]}
+              >
+                {option}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
+      {availability.isLoading && (
+        <Text style={styles.updateMessage}>
+          Checking live seat availability...
+        </Text>
+      )}
+
+      {availability.isError && (
+        <Text style={styles.errorMessage}>
+          Unable to update seat availability. Showing the latest cached data.
+        </Text>
+      )}
+
+      <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>Sort Sessions</Text>
       </View>
 
@@ -241,24 +335,37 @@ export default function SessionsScreen() {
       <FlatList
         data={filteredSessions}
         keyExtractor={(item) => item.id.toString()}
-        renderItem={({ item }) => (
-          <SessionCard
-            session={item}
-            onPress={handleSessionPress}
-          />
-        )}
+        renderItem={({ item }) => {
+          const seatInfo = availability.getAvailability(
+            item.id,
+            item.seats,
+          );
+
+          return (
+            <SessionCard
+              session={item}
+              remainingSeats={seatInfo.remainingSeats}
+              isFull={seatInfo.isFull}
+              onPress={handleSessionPress}
+            />
+          );
+        }}
         ListHeaderComponent={renderHeader}
         ListEmptyComponent={
           <View style={styles.emptyContainer}>
             <Text style={styles.emptyTitle}>
-              {showFavoritesOnly
-                ? 'No favorite sessions yet'
-                : 'No sessions found'}
+              {availabilityFilter === 'Full'
+                ? 'No full sessions found'
+                : showFavoritesOnly
+                  ? 'No favorite sessions yet'
+                  : 'No sessions found'}
             </Text>
             <Text style={styles.emptyMessage}>
-              {showFavoritesOnly
-                ? 'Tap the heart on a session to add it to your favorites.'
-                : 'Try another keyword or category.'}
+              {availabilityFilter === 'Full'
+                ? 'There are currently no sessions with all seats taken.'
+                : showFavoritesOnly
+                  ? 'Tap the heart on a session to add it to your favorites.'
+                  : 'Try another keyword or category.'}
             </Text>
           </View>
         }
@@ -387,6 +494,42 @@ function createStyles(colors: ThemeColors) {
     },
     categoryTextSelected: {
       color: '#FFFFFF',
+    },
+    availabilityOptions: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: SPACING.sm,
+      marginBottom: SPACING.md,
+    },
+    availabilityChip: {
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      paddingHorizontal: 13,
+      paddingVertical: 10,
+      borderRadius: RADIUS.full,
+    },
+    availabilityChipSelected: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
+    },
+    availabilityText: {
+      color: colors.textSecondary,
+      fontSize: 12,
+      fontWeight: '700',
+    },
+    availabilityTextSelected: {
+      color: '#FFFFFF',
+    },
+    updateMessage: {
+      color: colors.textSecondary,
+      fontSize: 11,
+      marginBottom: SPACING.md,
+    },
+    errorMessage: {
+      color: '#C62828',
+      fontSize: 11,
+      marginBottom: SPACING.md,
     },
     sortOptions: {
       flexDirection: 'row',
