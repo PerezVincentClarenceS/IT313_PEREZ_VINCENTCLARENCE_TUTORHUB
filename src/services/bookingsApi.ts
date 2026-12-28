@@ -1,5 +1,4 @@
-
-import { supabase } from '../config/supabase';
+﻿import { supabase } from '../config/supabase';
 
 export type CreateBookingInput = {
   userId: string;
@@ -29,33 +28,31 @@ export async function getSessionBookingCounts(): Promise<
     active_bookings: number | string;
   }>;
 
-  return rows.map(
-    (item): SessionBookingCount => ({
-      session_id: Number(item.session_id),
-      active_bookings: Number(item.active_bookings),
-    }),
-  );
+  return rows.map((item) => ({
+    session_id: Number(item.session_id),
+    active_bookings: Number(item.active_bookings),
+  }));
 }
 
 export async function createBooking(input: CreateBookingInput) {
-  const { data, error } = await supabase
-    .from('bookings')
-    .insert({
-      user_id: input.userId,
-      session_id: input.sessionId,
-      student_id: input.studentId,
-      topic: input.topic.trim(),
-      status: 'Pending',
-      checked_in: false,
-    })
-    .select()
-    .single();
+  const { data, error } = await supabase.rpc(
+    'create_session_booking',
+    {
+      p_session_id: input.sessionId,
+      p_student_id: input.studentId,
+      p_topic: input.topic.trim(),
+    },
+  );
 
   if (error) {
     if (error.code === '23505') {
       throw new Error(
         'You already have an active booking for this session.',
       );
+    }
+
+    if (error.message.includes('already full')) {
+      throw new Error('This session is already full.');
     }
 
     throw new Error(error.message);
