@@ -1,4 +1,4 @@
-﻿import { supabase } from '../config/supabase';
+import { supabase } from '../config/supabase';
 
 export type CreateBookingInput = {
   userId: string;
@@ -12,6 +12,13 @@ export type SessionBookingCount = {
   active_bookings: number;
 };
 
+export type TutorFeedback = {
+  booking_id: number;
+  rating: number;
+  comment: string;
+  created_at: string;
+};
+
 export async function getSessionBookingCounts(): Promise<
   SessionBookingCount[]
 > {
@@ -19,9 +26,7 @@ export async function getSessionBookingCounts(): Promise<
     'get_session_booking_counts',
   );
 
-  if (error) {
-    throw new Error(error.message);
-  }
+  if (error) throw new Error(error.message);
 
   const rows = (data ?? []) as Array<{
     session_id: number | string;
@@ -145,4 +150,55 @@ export async function hideBookings(
   }
 
   return data;
+}
+
+export async function getTutorFeedback(
+  bookingIds: number[],
+): Promise<TutorFeedback[]> {
+  if (bookingIds.length === 0) return [];
+
+  const { data, error } = await supabase
+    .from('tutor_feedback')
+    .select('booking_id, rating, comment, created_at')
+    .in('booking_id', bookingIds);
+
+  if (error) throw new Error(error.message);
+
+  return (data ?? []) as TutorFeedback[];
+}
+
+export async function submitTutorFeedback(input: {
+  bookingId: number;
+  rating: number;
+  comment: string;
+}): Promise<TutorFeedback> {
+  const trimmedComment = input.comment.trim();
+
+  if (!Number.isInteger(input.rating) || input.rating < 1 || input.rating > 5) {
+    throw new Error('Please select a rating from 1 to 5 stars.');
+  }
+
+  if (trimmedComment.length < 1 || trimmedComment.length > 500) {
+    throw new Error('Feedback must be between 1 and 500 characters.');
+  }
+
+  const { data, error } = await supabase
+    .from('tutor_feedback')
+    .insert({
+      booking_id: input.bookingId,
+      rating: input.rating,
+      comment: trimmedComment,
+    })
+    .select('booking_id, rating, comment, created_at')
+    .single();
+
+  if (error) {
+    if (error.code === '23505') {
+      throw new Error('You have already submitted feedback for this booking.');
+    }
+
+    throw new Error(error.message);
+  }
+
+  return data as TutorFeedback;
 }

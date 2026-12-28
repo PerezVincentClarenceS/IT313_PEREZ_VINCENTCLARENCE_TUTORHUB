@@ -9,6 +9,7 @@ import {
   SafeAreaView,
   StyleSheet,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
@@ -23,7 +24,10 @@ import {
   cancelBooking,
   checkInBooking,
   getMyBookings,
+  getTutorFeedback,
   hideBookings,
+  submitTutorFeedback,
+  type TutorFeedback,
 } from '../services/bookingsApi';
 import { sessions } from '../data/sessions';
 import type { RootStackParamList } from '../navigation/RootNavigator';
@@ -99,6 +103,15 @@ export default function MyBookingsScreen() {
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
   const [hidingSelected, setHidingSelected] = useState(false);
 
+  const [feedbackByBooking, setFeedbackByBooking] =
+    useState<Record<number, TutorFeedback>>({});
+  const [feedbackRatings, setFeedbackRatings] =
+    useState<Record<number, number>>({});
+  const [feedbackComments, setFeedbackComments] =
+    useState<Record<number, string>>({});
+  const [submittingFeedbackId, setSubmittingFeedbackId] =
+    useState<number | null>(null);
+
   const loadBookings = useCallback(async (refresh = false) => {
     if (!userId) {
       setBookings([]);
@@ -114,7 +127,26 @@ export default function MyBookingsScreen() {
 
     try {
       const result = await getMyBookings(userId);
-      setBookings(result as BookingItem[]);
+      const loadedBookings = result as BookingItem[];
+
+      setBookings(loadedBookings);
+
+      const completedIds = loadedBookings
+        .filter((booking) => booking.status === 'Completed')
+        .map((booking) => booking.id);
+
+      try {
+        const feedback = await getTutorFeedback(completedIds);
+        const feedbackMap: Record<number, TutorFeedback> = {};
+
+        feedback.forEach((entry) => {
+          feedbackMap[entry.booking_id] = entry;
+        });
+
+        setFeedbackByBooking(feedbackMap);
+      } catch {
+        setFeedbackByBooking({});
+      }
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'Unable to load your bookings.',
@@ -239,6 +271,48 @@ export default function MyBookingsScreen() {
     navigation.navigate('BookSession', {
       sessionId: booking.session_id,
     });
+  };
+
+  const handleSubmitFeedback = async (booking: BookingItem) => {
+    const rating = feedbackRatings[booking.id] ?? 0;
+    const comment = feedbackComments[booking.id] ?? '';
+
+    if (!rating) {
+      Alert.alert('Rating required', 'Please select a star rating.');
+      return;
+    }
+
+    if (!comment.trim()) {
+      Alert.alert('Feedback required', 'Please write a short comment.');
+      return;
+    }
+
+    setSubmittingFeedbackId(booking.id);
+
+    try {
+      const feedback = await submitTutorFeedback({
+        bookingId: booking.id,
+        rating,
+        comment,
+      });
+
+      setFeedbackByBooking((current) => ({
+        ...current,
+        [booking.id]: feedback,
+      }));
+
+      Alert.alert(
+        'Feedback submitted',
+        'Thank you for rating your tutoring session!',
+      );
+    } catch (err) {
+      Alert.alert(
+        'Feedback failed',
+        err instanceof Error ? err.message : 'Please try again.',
+      );
+    } finally {
+      setSubmittingFeedbackId(null);
+    }
   };
 
   const handleCheckIn = async (booking: BookingItem) => {
@@ -487,7 +561,7 @@ export default function MyBookingsScreen() {
                 ]}
               >
                 {isSelected ? (
-                  <Text style={styles.checkboxTick}>✓</Text>
+                  <Text style={styles.checkboxTick}>âœ“</Text>
                 ) : null}
               </View>
             </Pressable>
@@ -532,7 +606,7 @@ export default function MyBookingsScreen() {
         {sessionInfo ? (
           <>
             <Text style={styles.detail}>
-              {sessionInfo.day} • {sessionInfo.start_time} - {sessionInfo.end_time}
+              {sessionInfo.day} â€¢ {sessionInfo.start_time} - {sessionInfo.end_time}
             </Text>
             <Text style={styles.detail}>{sessionInfo.room}</Text>
           </>
@@ -545,11 +619,105 @@ export default function MyBookingsScreen() {
         <Text style={styles.studentId}>Student ID: {item.student_id}</Text>
 
         {item.checked_in ? (
-          <Text style={styles.checkedIn}>✓ Checked In</Text>
+          <Text style={styles.checkedIn}>âœ“ Checked In</Text>
         ) : null}
 
         {!selectionMode ? (
           <>
+            {isCompleted ? (
+              <View style={styles.feedbackSection}>
+                <Text style={styles.feedbackTitle}>Rate Your Tutor</Text>
+
+                {feedbackByBooking[item.id] ? (
+                  <View style={styles.submittedFeedback}>
+                    <Text style={styles.feedbackSubtitle}>
+                      Your feedback has been submitted.
+                    </Text>
+                    <Text style={styles.submittedFeedbackStars}>
+                      {'★'.repeat(feedbackByBooking[item.id].rating)}
+                      {'☆'.repeat(5 - feedbackByBooking[item.id].rating)}
+                    </Text>
+                    <Text style={styles.submittedFeedbackComment}>
+                      {feedbackByBooking[item.id].comment}
+                    </Text>
+                  </View>
+                ) : (
+                  <>
+                    <Text style={styles.feedbackSubtitle}>
+                      How was your tutoring session?
+                    </Text>
+
+                    <View style={styles.ratingRow}>
+                      {[1, 2, 3, 4, 5].map((star) => {
+                        const selected =
+                          (feedbackRatings[item.id] ?? 0) >= star;
+
+                        return (
+                          <Pressable
+                            key={star}
+                            onPress={() =>
+                              setFeedbackRatings((current) => ({
+                                ...current,
+                                [item.id]: star,
+                              }))
+                            }
+                            hitSlop={6}
+                          >
+                            <Text
+                              style={[
+                                styles.ratingStar,
+                                selected && styles.ratingStarActive,
+                              ]}
+                            >
+                              {selected ? '★' : '☆'}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+
+                    <TextInput
+                      style={styles.feedbackInput}
+                      placeholder="Write your feedback about the tutor..."
+                      placeholderTextColor={colors.textSecondary}
+                      multiline
+                      maxLength={500}
+                      textAlignVertical="top"
+                      value={feedbackComments[item.id] ?? ''}
+                      onChangeText={(value) =>
+                        setFeedbackComments((current) => ({
+                          ...current,
+                          [item.id]: value,
+                        }))
+                      }
+                    />
+
+                    <Text style={styles.feedbackCounter}>
+                      {(feedbackComments[item.id] ?? '').length}/500
+                    </Text>
+
+                    <Pressable
+                      style={({ pressed }) => [
+                        styles.submitFeedbackButton,
+                        pressed && styles.pressed,
+                        submittingFeedbackId === item.id && styles.disabled,
+                      ]}
+                      disabled={submittingFeedbackId === item.id}
+                      onPress={() => void handleSubmitFeedback(item)}
+                    >
+                      {submittingFeedbackId === item.id ? (
+                        <ActivityIndicator color="#FFFFFF" />
+                      ) : (
+                        <Text style={styles.submitFeedbackText}>
+                          Submit Feedback
+                        </Text>
+                      )}
+                    </Pressable>
+                  </>
+                )}
+              </View>
+            ) : null}
+
             {isCompleted ? (
               <Pressable
                 style={({ pressed }) => [
@@ -1036,6 +1204,80 @@ function createStyles(colors: ThemeColors) {
       fontSize: 11,
       fontWeight: '700',
       marginTop: SPACING.md,
+    },
+    feedbackSection: {
+      marginTop: SPACING.md,
+      padding: SPACING.md,
+      backgroundColor: colors.background,
+      borderRadius: RADIUS.md,
+      borderWidth: 1,
+      borderColor: colors.border,
+    },
+    feedbackTitle: {
+      color: colors.primaryDark,
+      fontSize: 15,
+      fontWeight: '800',
+    },
+    feedbackSubtitle: {
+      color: colors.textSecondary,
+      fontSize: 12,
+      marginTop: 5,
+    },
+    ratingRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      marginTop: SPACING.sm,
+    },
+    ratingStar: {
+      color: colors.textSecondary,
+      fontSize: 31,
+    },
+    ratingStarActive: {
+      color: colors.warning,
+    },
+    feedbackInput: {
+      minHeight: 90,
+      borderWidth: 1,
+      borderColor: colors.border,
+      borderRadius: RADIUS.md,
+      backgroundColor: colors.surface,
+      color: colors.text,
+      padding: 12,
+      fontSize: 13,
+      marginTop: SPACING.md,
+    },
+    feedbackCounter: {
+      color: colors.textSecondary,
+      fontSize: 10,
+      textAlign: 'right',
+      marginTop: 5,
+    },
+    submitFeedbackButton: {
+      backgroundColor: colors.primary,
+      borderRadius: RADIUS.md,
+      padding: 12,
+      alignItems: 'center',
+      marginTop: SPACING.sm,
+    },
+    submitFeedbackText: {
+      color: '#FFFFFF',
+      fontSize: 12,
+      fontWeight: '800',
+    },
+    submittedFeedback: {
+      marginTop: SPACING.sm,
+    },
+    submittedFeedbackStars: {
+      color: colors.warning,
+      fontSize: 25,
+      marginTop: 5,
+    },
+    submittedFeedbackComment: {
+      color: colors.text,
+      fontSize: 13,
+      lineHeight: 19,
+      marginTop: 6,
     },
     bookAgainButton: {
       backgroundColor: colors.primary,
