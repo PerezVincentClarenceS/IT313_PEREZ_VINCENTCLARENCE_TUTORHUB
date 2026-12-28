@@ -1,4 +1,4 @@
-﻿
+import { useEffect } from 'react';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { RouteProp } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -16,6 +16,7 @@ import { sessions } from '../data/sessions';
 import type { TutorSession } from '../types/tutoring';
 import type { RootStackParamList } from '../navigation/RootNavigator';
 import { useTheme } from '../context/ThemeContext';
+import { useRecentlyViewedStore } from '../stores/recentlyViewedStore';
 import { RADIUS, SPACING, type ThemeColors } from '../theme';
 
 type DetailsRoute = RouteProp<RootStackParamList, 'SessionDetails'>;
@@ -28,9 +29,19 @@ export default function SessionDetailsScreen() {
   const { colors } = useTheme();
   const styles = createStyles(colors);
 
+  const addRecentlyViewed = useRecentlyViewedStore(
+    (state) => state.addRecentlyViewed,
+  );
+
   const session: TutorSession | undefined = sessions.find(
     (item) => item.id === route.params.sessionId,
   );
+
+  useEffect(() => {
+    if (session) {
+      addRecentlyViewed(session.id);
+    }
+  }, [session?.id, addRecentlyViewed]);
 
   if (!session) {
     return (
@@ -50,7 +61,7 @@ export default function SessionDetailsScreen() {
           onPress={() => navigation.goBack()}
           style={styles.backButton}
         >
-          <Text style={styles.backText}>‹  Back to Sessions</Text>
+          <Text style={styles.backText}>�  Back to Sessions</Text>
         </Pressable>
 
         <View

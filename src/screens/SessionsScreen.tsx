@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+﻿import { useMemo, useState } from 'react';
 import { useNavigation } from '@react-navigation/native';
 import type { CompositeNavigationProp } from '@react-navigation/native';
 import type { BottomTabNavigationProp } from '@react-navigation/bottom-tabs';
@@ -15,6 +15,7 @@ import {
 } from 'react-native';
 
 import SessionCard from '../components/SessionCard';
+import RecentlyViewedSessions from '../components/RecentlyViewedSessions';
 import { sessions } from '../data/sessions';
 import { filterSessions } from '../utils/filterSessions';
 import { sortSessions, type SessionSortOption } from '../utils/sortSessions';
@@ -180,6 +181,8 @@ export default function SessionsScreen() {
         autoCapitalize="none"
         clearButtonMode="while-editing"
       />
+
+      <RecentlyViewedSessions onSessionPress={handleSessionPress} />
 
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>Explore Categories</Text>

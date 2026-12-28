@@ -1,4 +1,4 @@
-import {
+ï»¿import {
   TouchableOpacity,
   Pressable,
   StyleSheet,
@@ -80,7 +80,7 @@ export default function SessionCard({
                   isFavorite && styles.heartActive,
                 ]}
               >
-                {isFavorite ? '?' : '?'}
+                {isFavorite ? '\u2665' : '\u2661'}
               </Text>
             </Pressable>
 
@@ -119,7 +119,7 @@ export default function SessionCard({
         </Text>
 
         <Text style={styles.detailText}>
-          {session.day} · {session.start_time}–{session.end_time}
+          {session.day} {'\u00B7'} {session.start_time}{'\u2013'}{session.end_time}
         </Text>
 
         <Text style={styles.detailText}>
@@ -129,7 +129,9 @@ export default function SessionCard({
 
       <View style={styles.footer}>
         <Text style={styles.footerLabel}>PEER TUTORING</Text>
-        <Text style={styles.actionText}>View Session ?</Text>
+        <Text style={styles.actionText}>
+          {'View Session \u2192'}
+        </Text>
       </View>
     </TouchableOpacity>
   );
