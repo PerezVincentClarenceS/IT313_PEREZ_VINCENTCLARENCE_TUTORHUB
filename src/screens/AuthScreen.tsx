@@ -1,4 +1,4 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
@@ -11,6 +11,8 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+
 import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { SPACING, RADIUS, type ThemeColors } from '../theme';
@@ -26,6 +28,8 @@ export default function AuthScreen() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [loading, setLoading] = useState(false);
 
   const [emailError, setEmailError] = useState('');
@@ -51,9 +55,7 @@ export default function AuthScreen() {
     if (!cleanEmail) {
       setEmailError('Please enter your email address.');
       hasError = true;
-    } else if (
-      !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail)
-    ) {
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanEmail)) {
       setEmailError('Please enter a valid email address.');
       hasError = true;
     }
@@ -111,6 +113,8 @@ export default function AuthScreen() {
         setIsRegistering(false);
         setPassword('');
         setConfirmPassword('');
+        setShowPassword(false);
+        setShowConfirmPassword(false);
         clearErrors();
       } else {
         const result = await signIn(cleanEmail, password);
@@ -216,18 +220,38 @@ export default function AuthScreen() {
           ) : null}
 
           <Text style={styles.label}>Password</Text>
-          <TextInput
-            style={[styles.input, passwordError ? styles.inputError : null]}
-            placeholder="Enter your password"
-            placeholderTextColor={colors.textSecondary}
-            value={password}
-            onChangeText={(value) => {
-              setPassword(value);
-              setPasswordError('');
-            }}
-            secureTextEntry
-            autoCapitalize="none"
-          />
+          <View
+            style={[
+              styles.passwordContainer,
+              passwordError ? styles.inputError : null,
+            ]}
+          >
+            <TextInput
+              style={styles.passwordInput}
+              placeholder="Enter your password"
+              placeholderTextColor={colors.textSecondary}
+              value={password}
+              onChangeText={(value) => {
+                setPassword(value);
+                setPasswordError('');
+              }}
+              secureTextEntry={!showPassword}
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+            <TouchableOpacity
+              style={styles.eyeButton}
+              onPress={() => setShowPassword((previous) => !previous)}
+              accessibilityRole="button"
+              accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
+            >
+              <Ionicons
+                name={showPassword ? 'eye-off-outline' : 'eye-outline'}
+                size={22}
+                color={colors.textSecondary}
+              />
+            </TouchableOpacity>
+          </View>
           {passwordError ? (
             <Text style={styles.errorText}>{passwordError}</Text>
           ) : null}
@@ -235,21 +259,48 @@ export default function AuthScreen() {
           {isRegistering && (
             <>
               <Text style={styles.label}>Confirm Password</Text>
-              <TextInput
+              <View
                 style={[
-                  styles.input,
+                  styles.passwordContainer,
                   confirmPasswordError ? styles.inputError : null,
                 ]}
-                placeholder="Confirm your password"
-                placeholderTextColor={colors.textSecondary}
-                value={confirmPassword}
-                onChangeText={(value) => {
-                  setConfirmPassword(value);
-                  setConfirmPasswordError('');
-                }}
-                secureTextEntry
-                autoCapitalize="none"
-              />
+              >
+                <TextInput
+                  style={styles.passwordInput}
+                  placeholder="Confirm your password"
+                  placeholderTextColor={colors.textSecondary}
+                  value={confirmPassword}
+                  onChangeText={(value) => {
+                    setConfirmPassword(value);
+                    setConfirmPasswordError('');
+                  }}
+                  secureTextEntry={!showConfirmPassword}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                />
+                <TouchableOpacity
+                  style={styles.eyeButton}
+                  onPress={() =>
+                    setShowConfirmPassword((previous) => !previous)
+                  }
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    showConfirmPassword
+                      ? 'Hide confirm password'
+                      : 'Show confirm password'
+                  }
+                >
+                  <Ionicons
+                    name={
+                      showConfirmPassword
+                        ? 'eye-off-outline'
+                        : 'eye-outline'
+                    }
+                    size={22}
+                    color={colors.textSecondary}
+                  />
+                </TouchableOpacity>
+              </View>
               {confirmPasswordError ? (
                 <Text style={styles.errorText}>
                   {confirmPasswordError}
@@ -278,6 +329,8 @@ export default function AuthScreen() {
               setIsRegistering(!isRegistering);
               setPassword('');
               setConfirmPassword('');
+              setShowPassword(false);
+              setShowConfirmPassword(false);
               clearErrors();
             }}
             disabled={loading}
@@ -354,6 +407,25 @@ function createStyles(colors: ThemeColors) {
       paddingVertical: 14,
       color: colors.text,
       fontSize: 15,
+    },
+    passwordContainer: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: colors.background,
+      borderColor: colors.border,
+      borderWidth: 1,
+      borderRadius: RADIUS.md,
+    },
+    passwordInput: {
+      flex: 1,
+      paddingHorizontal: SPACING.md,
+      paddingVertical: 14,
+      color: colors.text,
+      fontSize: 15,
+    },
+    eyeButton: {
+      paddingHorizontal: SPACING.md,
+      paddingVertical: 10,
     },
     inputError: {
       borderColor: '#DC2626',
