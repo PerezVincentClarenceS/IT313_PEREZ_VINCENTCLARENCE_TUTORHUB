@@ -18,6 +18,7 @@ import {
 import SessionCard from '../components/SessionCard';
 import { sessions } from '../data/sessions';
 import { filterSessions } from '../utils/filterSessions';
+import { sortSessions, type SessionSortOption } from '../utils/sortSessions';
 import type { Category } from '../types/tutoring';
 import type { AppTabParamList } from '../navigation/AppTabs';
 import type { RootStackParamList } from '../navigation/RootNavigator';
@@ -39,6 +40,12 @@ const categories: (Category | 'All')[] = [
   'Business',
 ];
 
+const sortOptions: { label: string; value: SessionSortOption }[] = [
+  { label: 'Day & Time', value: 'schedule' },
+  { label: 'Most Seats', value: 'seats' },
+  { label: 'Subject A–Z', value: 'subject' },
+];
+
 export default function SessionsScreen() {
   const navigation = useNavigation<SessionsNavigationProp>();
   const { colors } = useTheme();
@@ -48,6 +55,7 @@ export default function SessionsScreen() {
   const [selectedCategory, setSelectedCategory] =
     useState<Category | 'All'>('All');
   const [showFavoritesOnly, setShowFavoritesOnly] = useState(false);
+  const [sortBy, setSortBy] = useState<SessionSortOption>('schedule');
   const [refreshing, setRefreshing] = useState(false);
 
   const favoriteIds = useFavoritesStore((state) => state.favoriteIds);
@@ -55,10 +63,18 @@ export default function SessionsScreen() {
   const filteredSessions = useMemo(() => {
     const results = filterSessions(sessions, search, selectedCategory);
 
-    return showFavoritesOnly
+    const favoriteResults = showFavoritesOnly
       ? results.filter((session) => favoriteIds.includes(session.id))
       : results;
-  }, [search, selectedCategory, showFavoritesOnly, favoriteIds]);
+
+    return sortSessions(favoriteResults, sortBy);
+  }, [
+    search,
+    selectedCategory,
+    showFavoritesOnly,
+    favoriteIds,
+    sortBy,
+  ]);
 
   const handleSessionPress = (sessionId: number) => {
     const rootNavigation =
@@ -81,6 +97,7 @@ export default function SessionsScreen() {
     setSearch('');
     setSelectedCategory('All');
     setShowFavoritesOnly(false);
+    setSortBy('schedule');
   };
 
   const renderHeader = () => (
@@ -121,7 +138,7 @@ export default function SessionsScreen() {
         <Text style={styles.sectionTitle}>Explore Categories</Text>
 
         <Pressable onPress={clearFilters} hitSlop={8}>
-          <Text style={styles.clearText}>Clear filters</Text>
+          <Text style={styles.clearText}>Reset filters</Text>
         </Pressable>
       </View>
 
@@ -155,6 +172,38 @@ export default function SessionsScreen() {
         }}
       />
 
+      <View style={styles.sectionHeader}>
+        <Text style={styles.sectionTitle}>Sort Sessions</Text>
+      </View>
+
+      <View style={styles.sortOptions}>
+        {sortOptions.map((option) => {
+          const isSelected = sortBy === option.value;
+
+          return (
+            <Pressable
+              key={option.value}
+              onPress={() => setSortBy(option.value)}
+              style={[
+                styles.sortChip,
+                isSelected && styles.sortChipSelected,
+              ]}
+              accessibilityRole="button"
+              accessibilityState={{ selected: isSelected }}
+            >
+              <Text
+                style={[
+                  styles.sortText,
+                  isSelected && styles.sortTextSelected,
+                ]}
+              >
+                {option.label}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+
       <View style={styles.resultsHeader}>
         <Text style={styles.sectionTitle}>Available Sessions</Text>
         <Text style={styles.resultCount}>
@@ -170,7 +219,9 @@ export default function SessionsScreen() {
         ]}
         accessibilityRole="button"
         accessibilityLabel={
-          showFavoritesOnly ? 'Show all sessions' : 'Show favorite sessions only'
+          showFavoritesOnly
+            ? 'Show all sessions'
+            : 'Show favorite sessions only'
         }
       >
         <Text
@@ -179,7 +230,7 @@ export default function SessionsScreen() {
             showFavoritesOnly && styles.favoritesFilterTextSelected,
           ]}
         >
-          {showFavoritesOnly ? '♥  Showing Favorites' : '♡  Favorites Only'}
+          {showFavoritesOnly ? 'Showing Favorites' : 'Favorites Only'}
         </Text>
       </Pressable>
     </View>
@@ -200,7 +251,9 @@ export default function SessionsScreen() {
         ListEmptyComponent={
           <View style={styles.emptyContainer}>
             <Text style={styles.emptyTitle}>
-              {showFavoritesOnly ? 'No favorite sessions yet' : 'No sessions found'}
+              {showFavoritesOnly
+                ? 'No favorite sessions yet'
+                : 'No sessions found'}
             </Text>
             <Text style={styles.emptyMessage}>
               {showFavoritesOnly
@@ -333,6 +386,32 @@ function createStyles(colors: ThemeColors) {
       fontWeight: '600',
     },
     categoryTextSelected: {
+      color: '#FFFFFF',
+    },
+    sortOptions: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: SPACING.sm,
+      marginBottom: SPACING.lg,
+    },
+    sortChip: {
+      backgroundColor: colors.surface,
+      borderWidth: 1,
+      borderColor: colors.border,
+      paddingHorizontal: 13,
+      paddingVertical: 9,
+      borderRadius: RADIUS.full,
+    },
+    sortChipSelected: {
+      backgroundColor: colors.primary,
+      borderColor: colors.primary,
+    },
+    sortText: {
+      color: colors.textSecondary,
+      fontSize: 12,
+      fontWeight: '700',
+    },
+    sortTextSelected: {
       color: '#FFFFFF',
     },
     resultsHeader: {
