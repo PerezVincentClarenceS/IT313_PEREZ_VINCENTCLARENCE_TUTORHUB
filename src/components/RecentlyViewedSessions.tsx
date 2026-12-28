@@ -1,4 +1,4 @@
-import { ScrollView, Pressable, StyleSheet, Text, View } from 'react-native';
+ï»¿import { ScrollView, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { sessions } from '../data/sessions';
 import { useRecentlyViewedStore } from '../stores/recentlyViewedStore';
@@ -13,8 +13,15 @@ export default function RecentlyViewedSessions({
   onSessionPress,
 }: Props) {
   const { colors } = useTheme();
+
   const recentlyViewedIds = useRecentlyViewedStore(
     (state) => state.recentlyViewedIds,
+  );
+  const removeRecentlyViewed = useRecentlyViewedStore(
+    (state) => state.removeRecentlyViewed,
+  );
+  const clearRecentlyViewed = useRecentlyViewedStore(
+    (state) => state.clearRecentlyViewed,
   );
 
   const recentlyViewedSessions = recentlyViewedIds
@@ -28,12 +35,26 @@ export default function RecentlyViewedSessions({
   return (
     <View style={styles.container}>
       <View style={styles.heading}>
-        <Text style={[styles.title, { color: colors.text }]}>
-          Recently Viewed Sessions
-        </Text>
-        <Text style={[styles.count, { color: colors.textSecondary }]}>
-          {recentlyViewedSessions.length} recent
-        </Text>
+        <View>
+          <Text style={[styles.title, { color: colors.text }]}>
+            Recently Viewed Sessions
+          </Text>
+          <Text style={[styles.count, { color: colors.textSecondary }]}>
+            {recentlyViewedSessions.length} recent
+          </Text>
+        </View>
+
+        <Pressable
+          onPress={clearRecentlyViewed}
+          accessibilityRole="button"
+          accessibilityLabel="Clear all recently viewed sessions"
+          hitSlop={8}
+          style={styles.clearButton}
+        >
+          <Text style={[styles.clearText, { color: colors.primary }]}>
+            Clear All
+          </Text>
+        </Pressable>
       </View>
 
       <ScrollView
@@ -42,9 +63,8 @@ export default function RecentlyViewedSessions({
         contentContainerStyle={styles.list}
       >
         {recentlyViewedSessions.map((session) => (
-          <Pressable
+          <View
             key={session.id}
-            onPress={() => onSessionPress(session.id)}
             style={[
               styles.card,
               {
@@ -53,38 +73,56 @@ export default function RecentlyViewedSessions({
               },
             ]}
           >
-            <View
-              style={[
-                styles.subjectIcon,
-                { backgroundColor: session.color },
-              ]}
+            <Pressable
+              onPress={() => onSessionPress(session.id)}
+              accessibilityRole="button"
+              accessibilityLabel={`View ${session.subject} session`}
             >
-              <Text style={styles.subjectInitial}>
-                {session.subject.charAt(0)}
+              <View
+                style={[
+                  styles.subjectIcon,
+                  { backgroundColor: session.color },
+                ]}
+              >
+                <Text style={styles.subjectInitial}>
+                  {session.subject.charAt(0)}
+                </Text>
+              </View>
+
+              <Text
+                numberOfLines={1}
+                style={[styles.subject, { color: colors.text }]}
+              >
+                {session.subject}
               </Text>
-            </View>
 
-            <Text
-              numberOfLines={1}
-              style={[styles.subject, { color: colors.text }]}
-            >
-              {session.subject}
-            </Text>
+              <Text
+                numberOfLines={1}
+                style={[styles.tutor, { color: colors.textSecondary }]}
+              >
+                {session.tutor}
+              </Text>
 
-            <Text
-              numberOfLines={1}
-              style={[styles.tutor, { color: colors.textSecondary }]}
-            >
-              {session.tutor}
-            </Text>
+              <Text
+                numberOfLines={1}
+                style={[styles.schedule, { color: colors.primary }]}
+              >
+                {session.day} {'\u00B7'} {session.start_time}
+              </Text>
+            </Pressable>
 
-            <Text
-              numberOfLines={1}
-              style={[styles.schedule, { color: colors.primary }]}
+            <Pressable
+              onPress={() => removeRecentlyViewed(session.id)}
+              accessibilityRole="button"
+              accessibilityLabel={`Remove ${session.subject} from recently viewed`}
+              hitSlop={8}
+              style={styles.removeButton}
             >
-              {session.day} · {session.start_time}
-            </Text>
-          </Pressable>
+              <Text style={[styles.removeText, { color: colors.textSecondary }]}>
+                {'\u2715'} Remove
+              </Text>
+            </Pressable>
+          </View>
         ))}
       </ScrollView>
     </View>
@@ -108,6 +146,14 @@ const styles = StyleSheet.create({
   count: {
     fontSize: 11,
     fontWeight: '600',
+    marginTop: 3,
+  },
+  clearButton: {
+    padding: 6,
+  },
+  clearText: {
+    fontSize: 12,
+    fontWeight: '800',
   },
   list: {
     gap: SPACING.sm,
@@ -144,5 +190,13 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '700',
     marginTop: 8,
+  },
+  removeButton: {
+    marginTop: SPACING.sm,
+    paddingVertical: 5,
+  },
+  removeText: {
+    fontSize: 11,
+    fontWeight: '700',
   },
 });
